@@ -96,6 +96,20 @@ struct DeveloperToolsTests {
         }
     }
 
+    @Test func oversizedHookUpdatePreservesTheOriginalReadableConfiguration() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("lidpilot-hooks-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("hooks.json"), executable = URL(fileURLWithPath: "/bin/echo")
+        let original = try JSONSerialization.data(withJSONObject: ["other": String(repeating: "x", count: 1_048_000)])
+        try CLIFileOperations.export(original, to: url)
+        #expect(throws: ControlError.oversized) {
+            try CLIFileOperations.configureHooks(at: url, source: .codex, version: "0.154.0", executable: executable, install: true)
+        }
+        #expect(try Data(contentsOf: url) == original)
+        #expect(try CLIFileOperations.hookInstallation(at: url, source: .codex, executable: executable) == .missing)
+    }
+
     @Test func uncorrelatedClaudeStopCannotEndNewerTurnAndDisconnectReleasesChildren() throws {
         var router = HookRouter(), registry = WorkloadRegistry()
         let clock = ClockSample(continuousSeconds: 100, wallDate: Date(), bootID: "hooks-test")

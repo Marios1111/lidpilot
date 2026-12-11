@@ -132,6 +132,7 @@ public struct HookRouter: Sendable {
 }
 
 public enum HookConfiguration {
+    static let maximumBytes = 1_048_576
     private static let marker = " # lidpilot-hook-v1"
 
     public enum Installation: Equatable, Sendable {
@@ -142,7 +143,7 @@ public enum HookConfiguration {
     /// event to target this app before describing the installation as complete.
     public static func installation(_ data: Data?, source: WorkloadSource, executable: String) throws -> Installation {
         guard let data else { return .missing }
-        guard data.count <= 1_048_576,
+        guard data.count <= maximumBytes,
               let document = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw ControlError.invalid }
         guard let rawHooks = document["hooks"] else { return .missing }
         guard let hooks = rawHooks as? [String: Any], let version = HookSignal.versions[source] else { throw ControlError.invalid }
@@ -176,7 +177,7 @@ public enum HookConfiguration {
     /// guarded atomic save. Unrelated hook handlers and all other keys survive.
     public static func updated(_ data: Data?, source: WorkloadSource, version: String, executable: String, install: Bool) throws -> Data {
         guard HookSignal.versions[source] == version, executable.hasPrefix("/"), !executable.contains("\n"),
-              !executable.contains("\r"), !executable.contains("\0"), (data?.count ?? 0) <= 1_048_576 else { throw ControlError.invalid }
+              !executable.contains("\r"), !executable.contains("\0"), (data?.count ?? 0) <= maximumBytes else { throw ControlError.invalid }
         var document: [String: Any]
         if let data {
             guard let decoded = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw ControlError.invalid }
@@ -198,7 +199,10 @@ public enum HookConfiguration {
             if groups.isEmpty { hooks.removeValue(forKey: name) } else { hooks[name] = groups }
         }
         if hooks.isEmpty { document.removeValue(forKey: "hooks") } else { document["hooks"] = hooks }
-        return try JSONSerialization.data(withJSONObject: document, options: [.prettyPrinted, .sortedKeys])
+        let replacement = try JSONSerialization.data(withJSONObject: document, options: [.prettyPrinted, .sortedKeys])
+        // Keep every published configuration within the repair and removal reader's bound.
+        guard replacement.count <= maximumBytes else { throw ControlError.oversized }
+        return replacement
     }
 
     private static func isOurs(_ handler: [String: Any], source: WorkloadSource) -> Bool {

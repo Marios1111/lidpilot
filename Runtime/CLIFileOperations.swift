@@ -15,14 +15,15 @@ public enum CLIFileOperations {
 
     private static func readHooks(at url: URL, expected: stat) throws -> Data {
         guard expected.st_mode & S_IFMT == S_IFREG, expected.st_uid == getuid(), expected.st_nlink == 1,
-              expected.st_mode & 0o022 == 0, expected.st_size <= 1_048_576 else { throw ControlError.unsafePath }
-        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+              expected.st_mode & 0o022 == 0, expected.st_size <= HookConfiguration.maximumBytes else { throw ControlError.unsafePath }
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard fd >= 0 else { throw ControlError.unsafePath }
         defer { close(fd) }
         var opened = stat()
         guard fstat(fd, &opened) == 0, opened.st_ino == expected.st_ino, opened.st_dev == expected.st_dev else { throw ControlError.busy }
-        let data = try FileHandle(fileDescriptor: fd, closeOnDealloc: false).read(upToCount: 1_048_577) ?? Data()
-        guard data.count <= 1_048_576 else { throw ControlError.oversized }
+        let data = try FileHandle(fileDescriptor: fd, closeOnDealloc: false).read(upToCount: HookConfiguration.maximumBytes + 1) ?? Data()
+        guard data.count <= HookConfiguration.maximumBytes else { throw ControlError.oversized }
+        guard data.count == expected.st_size else { throw ControlError.busy }
         return data
     }
 
@@ -68,7 +69,7 @@ public enum CLIFileOperations {
         var current = stat()
         if exists {
             guard lstat(url.path, &current) == 0, current.st_ino == original.st_ino, current.st_dev == original.st_dev,
-                  try Data(contentsOf: url) == prior else { throw ControlError.busy }
+                  try readHooks(at: url, expected: current) == prior else { throw ControlError.busy }
             guard rename(temporary.path, url.path) == 0 else { throw ControlError.unsafePath }
         } else {
             // An exclusive hard link publishes without overwriting a config
