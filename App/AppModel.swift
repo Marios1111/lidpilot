@@ -30,11 +30,12 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     var updater: UpdateCoordinator?
     var selectedMode: Mode { didSet { defaults.set(selectedMode.rawValue, forKey: "preferredMode") } }
     var duration: DurationChoice { didSet { defaults.set(duration.rawValue, forKey: "duration") } }
-    var customMinutes: Int {
+    var customMinutesText: String {
         didSet {
-            if (1...10_080).contains(customMinutes) { defaults.set(customMinutes, forKey: "customMinutes") }
+            if DurationChoice.minuteRange.contains(customMinutes) { defaults.set(customMinutes, forKey: "customMinutes") }
         }
     }
+    var customMinutes: Int { Int(customMinutesText) ?? 0 }
     var untilDate = Date().addingTimeInterval(3600)
     var batteryFloor: Int { didSet { defaults.set(batteryFloor, forKey: "batteryFloor") } }
     var allowBattery: Bool { didSet { defaults.set(allowBattery, forKey: "allowBattery") } }
@@ -43,7 +44,10 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     var onboardingComplete: Bool { didSet { defaults.set(onboardingComplete, forKey: "onboardingComplete") } }
     var showRecoveryConfirmation = false
     var loginError: String?
-    var launchAtLogin = SMAppService.mainApp.status == .enabled
+    private(set) var loginStatus = SMAppService.mainApp.status
+    var launchAtLogin: Bool { loginStatus == .enabled }
+    private(set) var notificationError: String?
+    private(set) var requestingNotifications = false
     var showOnboarding = false
     var exportPreview = ""
     var cliEnabled: Bool { didSet { defaults.set(cliEnabled, forKey: "cliEnabled"); configureControl() } }
@@ -60,13 +64,14 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     var controlError: String?
     private(set) var desktopAvailabilityError: String?
     var openPanel: (() -> Void)?
-    var openAgentSettings: (() -> Void)?
     var onStatusChange: (() -> Void)?
     var shortcuts: GlobalShortcuts!
     private var controlServer: LocalControlServer?
     private var hookRouter = HookRouter()
     private let defaults: UserDefaults
     private let observer: StateObserver?
+    @ObservationIgnored private var hookRefresh: Task<Void, Never>?
+    @ObservationIgnored private var pendingObservation: Task<Void, Never>?
     private var heartbeat: Task<Void, Never>?
     private var heartbeatDue: Double?
     private var heartbeatGeneration = 0
@@ -94,7 +99,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         selectedMode = Mode(rawValue: defaults.string(forKey: "preferredMode") ?? "smart") ?? .smart
         duration = DurationChoice(rawValue: defaults.string(forKey: "duration") ?? "hour") ?? .hour
         let savedMinutes = defaults.integer(forKey: "customMinutes")
-        customMinutes = (1...10_080).contains(savedMinutes) ? savedMinutes : 90
+        customMinutesText = String(DurationChoice.minuteRange.contains(savedMinutes) ? savedMinutes : 90)
         let savedFloor = defaults.integer(forKey: "batteryFloor")
         batteryFloor = [10, 20, 30].contains(savedFloor) ? savedFloor : 20
         allowBattery = defaults.bool(forKey: "allowBattery")
@@ -125,21 +130,8 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         controller.onEvent = { [weak self] phase, message in self?.sessionChanged(phase, message) }
         controller.onRequestsChange = { [weak self] in self?.scheduleHeartbeat() }
         controller.onWorkloadCompletion = { [weak self] message in self?.notifyWorkload(message) }
-        observer?.onChange = { [weak self] in
-            guard let self else { return }
-            Task { @MainActor in
-                #if LIDPILOT_PROFILE
-                PerformanceTrace.event("reconcile_trigger", fields: ["source": "observer", "phase": String(describing: self.controller.phase)])
-                #endif
-                self.refreshHelper()
-                if self.controller.hasSession { await self.controller.reconcile() }
-                else { await self.controller.refreshWhileOff() }
-            }
-        }
-        observer?.onStop = { [weak self] reason in
-            guard let self, self.controller.hasSession else { return }
-            Task { await self.controller.stop(reason: reason, safety: true) }
-        }
+        observer?.onChange = { [weak self] in self?.requestObservation() }
+        observer?.onStop = { [weak self] reason in self?.stopForSystemEvent(reason) }
         updater = UpdateCoordinator(model: self)
         shortcuts = GlobalShortcuts(defaults: defaults, enabled: !isPreview) { [weak self] action in
             guard let self else { return }
@@ -153,7 +145,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
             }
         }
         configureControl()
-        Task { await controller.refreshWhileOff() }
+        requestObservation()
     }
 
     var policy: SafetyPolicy { SafetyPolicy(batteryFloor: batteryFloor, allowBattery: allowBattery, respectLowPowerMode: respectLowPower) }
@@ -178,19 +170,47 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         }
     }
 
+    // A burst of power and screen notifications needs one current reading.
+    // Never debounce sleep or user-switch stops behind an asynchronous inspection.
+    func requestObservation() {
+        guard !isPreview, pendingObservation == nil else { return }
+        pendingObservation = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            pendingObservation = nil
+            #if LIDPILOT_PROFILE
+            PerformanceTrace.event("reconcile_trigger", fields: ["source": "observer", "phase": String(describing: controller.phase)])
+            #endif
+            refreshHelper()
+            if controller.hasSession { await controller.reconcile() }
+            else { await controller.refreshWhileOff() }
+        }
+    }
+
+    func stopForSystemEvent(_ reason: String) {
+        guard controller.hasSession || controller.integrationsArmed else { return }
+        hookRouter.reset()
+        Task { await controller.stop(reason: reason, safety: true) }
+    }
+
+    var canChangeDesktopAvailability: Bool {
+        !controller.hasSession && !controller.integrationsArmed && !controller.updateBarrier && controller.phase != .stopping
+    }
+
     func chooseMode(_ mode: Mode) {
-        selectedMode = mode
-        if controller.manualMode != nil {
-            Task {
-                await controller.start(mode: mode, duration: sessionDuration, policy: policy)
-                if let manual = controller.manualMode { selectedMode = manual }
-            }
+        guard controller.manualMode != nil else { selectedMode = mode; return }
+        guard controller.manualMode != mode, controller.canStart else { return }
+        refreshHelper()
+        Task {
+            await controller.start(mode: mode, duration: sessionDuration, policy: policy)
+            if controller.manualMode == mode { selectedMode = mode }
         }
     }
     func start() {
         guard onboardingComplete else { showOnboarding = true; return }
+        guard durationProblem == nil else { openPanel?(); return }
         refreshHelper()
-        Task { await controller.start(mode: selectedMode, duration: sessionDuration, policy: policy) }
+        let mode = selectedMode, duration = sessionDuration
+        Task { await controller.start(mode: mode, duration: duration, policy: policy) }
     }
     func refreshHelper() { helper.refresh(); controller.helperAvailable = closedLidReady }
     func approveHelper() { guard !isPreview else { return }; helper.register(); refreshHelper() }
@@ -200,13 +220,34 @@ enum DurationChoice: String, CaseIterable, Identifiable {
             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginError = nil
         } catch { loginError = error.localizedDescription }
-        launchAtLogin = SMAppService.mainApp.status == .enabled
+        loginStatus = SMAppService.mainApp.status
     }
+    func refreshPermissions() {
+        guard !isPreview else { return }
+        loginStatus = SMAppService.mainApp.status
+        if loginStatus == .enabled { loginError = nil }
+        guard !requestingNotifications, notify || notificationError != nil else { return }
+        Task {
+            let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+            guard !requestingNotifications else { return }
+            notificationError = status == .denied ? Self.notificationDenied : nil
+        }
+    }
+
+    private static let notificationDenied = "Notifications are blocked. Allow LidPilot in System Settings → Notifications."
     func requestNotifications() {
         guard !isPreview else { notify = true; return }
+        guard !requestingNotifications else { return }
+        requestingNotifications = true
         Task {
-            do { notify = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
-            catch { notify = false }
+            defer { requestingNotifications = false }
+            do {
+                notify = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+                notificationError = notify ? nil : Self.notificationDenied
+            } catch {
+                notify = false
+                notificationError = "Could not request notifications. Check System Settings → Notifications."
+            }
         }
     }
     func copyStatus() {
@@ -244,7 +285,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     }
     func diagnosticReport() -> String {
         let report = ControlReply(code: .success, message: controller.message, status: ControlStatus(controller: controller),
-                                  diagnostics: Array(diagnostics.entries.suffix(50)))
+                                  diagnostics: diagnostics.recentEntries())
         return (try? report.encoded()).flatMap { String(data: $0, encoding: .utf8) } ?? "Could not encode diagnostics."
     }
     func installCLI() {
@@ -257,7 +298,14 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         do { try CLIFileOperations.install(executable: executable, directory: directory); controlError = "CLI link installed. Enable local CLI control to use it." }
         catch { controlError = error.localizedDescription }
     }
-    func stopObserving() { heartbeat?.cancel(); observer?.stop(); controlServer?.stop(); shortcuts.stop() }
+    func stopObserving() {
+        pendingObservation?.cancel()
+        hookRefresh?.cancel()
+        heartbeat?.cancel()
+        observer?.stop()
+        controlServer?.stop()
+        shortcuts.stop()
+    }
 
     static let agentSources: [WorkloadSource] = [.codex, .claude]
     var hookExecutable: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/lidpilot-cli") }
@@ -269,13 +317,21 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     func refreshHookSetup() {
         // Mock UI never inspects or edits the user's agent configuration.
         guard !isPreview else { return }
-        for source in Self.agentSources {
-            do {
-                hookInstallations[source] = try CLIFileOperations.hookInstallation(at: hookConfigURL(source), source: source, executable: hookExecutable)
-                hookSetupErrors[source] = nil
-            } catch {
-                hookInstallations[source] = nil
-                hookSetupErrors[source] = "Cannot read this configuration safely. Choose your agent's config folder or repair the file."
+        let locations = Self.agentSources.map { ($0, hookConfigURL($0)) }
+        let executable = hookExecutable
+        hookRefresh?.cancel()
+        hookRefresh = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            let installations = await Task.detached(priority: .utility) {
+                locations.map { source, url in
+                    (source, try? CLIFileOperations.hookInstallation(at: url, source: source, executable: executable))
+                }
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            for (source, installation) in installations {
+                hookInstallations[source] = installation
+                hookSetupErrors[source] = installation == nil
+                    ? "Could not read the configuration safely. Choose the agent’s config folder or repair its file." : nil
             }
         }
     }
@@ -312,8 +368,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         onboardingComplete && cliEnabled && controlAvailable && controller.canStart &&
             (!workloadMode.needsHelper || closedLidReady)
     }
-    var agentTaskStatus: String {
-        let active = controller.protectedWorkloads.filter { $0.source != .command }.count
+    func agentTaskStatus(protected active: Int) -> String {
         if active > 0 { return "\(active) \(active == 1 ? "task" : "tasks") keeping Mac awake" }
         guard controller.integrationsArmed else { return "Off · no agent protection" }
         let records = controller.workloads.records.filter { $0.source != .command }
@@ -324,7 +379,11 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     }
     var agentTaskHint: String {
         if !onboardingComplete { return "Finish Welcome & Help to enable agent tasks." }
-        if !cliEnabled { return "Connect your agent once to enable this switch." }
+        if !cliEnabled {
+            return hookInstallations.values.contains(.installed)
+                ? "Turn on local CLI control in Settings → Command Line."
+                : "Connect your agent once to enable this switch."
+        }
         if !controlAvailable { return controlError ?? "Local connection unavailable. Check Agent Tasks settings." }
         if workloadMode.needsHelper && !closedLidReady { return "Enable the helper in Settings for \(workloadMode.title)." }
         if !controller.canStart { return controller.message }
@@ -387,8 +446,9 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         do { try request.validate() } catch { return reply(.invalidInput) }
         if request.operation == .hook, let signal = request.hook { lastHookReceived[signal.source] = Date() }
         if request.operation == .status || request.operation == .diagnostics {
+            refreshHelper()
             if controller.hasSession { await controller.reconcile() } else { await controller.refreshWhileOff() }
-            return reply(.success, diagnostics: request.operation == .diagnostics ? Array(diagnostics.entries.suffix(50)) : nil)
+            return reply(.success, diagnostics: request.operation == .diagnostics ? diagnostics.recentEntries() : nil)
         }
         if request.operation == .stop {
             hookRouter.reset()
@@ -457,7 +517,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         diagnostics.record(phase, message)
         onStatusChange?()
         scheduleHeartbeat()
-        if !isPreview, notify, phase == .paused || phase == .recovery || (phase == .off && message == "Your session has ended.") {
+        if !isPreview, notify, phase == .paused || phase == .recovery || (phase == .off && message == SessionController.explanation(.deadline)) {
             let content = UNMutableNotificationContent()
             content.title = phase == .recovery ? "Cleanup needs attention" : (phase == .paused ? "LidPilot paused" : "Session finished")
             content.body = message

@@ -5,7 +5,6 @@ import LidPilotRuntime
 @MainActor @Observable final class DiagnosticsStore {
     typealias Entry = DiagnosticEntry
     private var log: DiagnosticLog
-    var entries: [Entry] { log.entries }
     var storageError: String? { log.storageError }
 
     init(persist: Bool = true) {
@@ -26,17 +25,8 @@ import LidPilotRuntime
     }
     func clear() { log.clear() }
 
-    func report(controller: SessionController, helper: HelperManager) -> String {
+    func recentEntries() -> [Entry] {
         log.refresh()
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
-        let snapshot = controller.observation
-        let lines = ["LidPilot \(version) — local diagnostic preview", "State: \(controller.phase.rawValue)",
-                     "Helper: \(helper.label)", "Lid: \(snapshot?.lid.rawValue ?? "unknown")",
-                     "Power: \(snapshot?.power.rawValue ?? "unknown")", "Thermal: \(snapshot?.thermal.rawValue ?? "unknown")",
-                     "System assertion: \(controller.assertions.system.rawValue)",
-                     "Display assertion: \(controller.assertions.display.rawValue)",
-                     "Sleep flag: \(controller.helperState?.flag.rawValue ?? "unknown")",
-                     "Physical panel power: not measured", "", "Recent events (last 50):"]
-        return (lines + entries.suffix(50).map { "\($0.date.formatted(.iso8601)) | \($0.state) | \($0.message)" }).joined(separator: "\n")
+        return Array(log.entries.suffix(50))
     }
 }

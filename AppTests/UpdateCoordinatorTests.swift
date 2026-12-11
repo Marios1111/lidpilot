@@ -407,13 +407,7 @@ import LidPilotRuntime
 
     private func makeModel(helper: TestUpdateHelper = TestUpdateHelper(),
                            updateMethod: UpdateMethod = .sparkle) -> TestUpdateModel {
-        let stamp = ClockSample(continuousSeconds: 10, wallDate: Date(timeIntervalSince1970: 1_700_000_000), bootID: "test-boot")
-        let sample = PowerSnapshot(sampledAt: stamp, lid: .open, power: .external, thermal: .nominal,
-                                   lowPowerMode: false, externalDisplayCount: 0, sleepDisabled: .off)
-        let transport = TestUpdateTransport()
-        let controller = SessionController(clock: FixedUpdateClock(sample: stamp),
-                                           sampler: FixedUpdateSampler(sample: sample),
-                                           power: TestUpdateAssertions(), helper: transport)
+        let (controller, transport) = makeTestSession()
         return TestUpdateModel(controller: controller, helper: helper, transport: transport,
                                updateMethod: updateMethod)
     }
@@ -510,6 +504,17 @@ import LidPilotRuntime
     func checkForUpdates() { checkCount += 1 }
 }
 
+@MainActor func makeTestSession(recoveryHint: Bool = false) -> (SessionController, TestUpdateTransport) {
+    let stamp = ClockSample(continuousSeconds: 10, wallDate: Date(timeIntervalSince1970: 1_700_000_000), bootID: "test-boot")
+    let sample = PowerSnapshot(sampledAt: stamp, lid: .open, power: .external, thermal: .nominal,
+                               lowPowerMode: false, externalDisplayCount: 0, sleepDisabled: .off)
+    let transport = TestUpdateTransport()
+    let controller = SessionController(clock: FixedUpdateClock(sample: stamp),
+                                       sampler: FixedUpdateSampler(sample: sample),
+                                       power: TestUpdateAssertions(), helper: transport, recoveryHint: recoveryHint)
+    return (controller, transport)
+}
+
 private struct FixedUpdateClock: RuntimeClock {
     let sample: ClockSample
     func now() -> ClockSample { sample }
@@ -539,7 +544,7 @@ private struct FixedUpdateSampler: PowerSampling {
     func sleep() throws { XCTFail("Update tests must never request system sleep.") }
 }
 
-@MainActor private final class TestUpdateTransport: HelperTransport {
+@MainActor final class TestUpdateTransport: HelperTransport {
     private(set) var sendCount = 0
     func send(_ request: WireRequest) async throws -> WireReply {
         sendCount += 1

@@ -21,7 +21,7 @@ xcodebuild test \
   -scheme LidPilot \
   -configuration Debug \
   -destination "platform=macOS,arch=arm64" \
-  -only-testing:LidPilotAppTests/UpdateCoordinatorTests \
+  -only-testing:LidPilotAppTests \
   -derivedDataPath "$RUN_DIR/DerivedData" \
   -clonedSourcePackagesDirPath "$SOURCE_PACKAGES" \
   -packageCachePath "$RUN_DIR/PackageCache" \

@@ -26,6 +26,8 @@ APP_TEST_SOURCES = [
   "App/AppModel.swift",
   "App/DiagnosticsStore.swift",
   "App/StateObserver.swift",
+  "App/SessionPresentation.swift",
+  "AppTests/SessionPresentationTests.swift",
   "AppTests/UpdateCoordinatorTests.swift"
 ].freeze
 IDENTITIES = {
@@ -194,7 +196,7 @@ def project_invariants(project)
   test_source_paths = app_tests.source_build_phase.files_references.map(&:path)
   raise "LidPilotAppTests source set changed: #{test_source_paths.sort.inspect}" unless test_source_paths.sort == APP_TEST_SOURCES.sort
   raise "LidPilotAppTests source leaked into the shipping app target" if
-    app.source_build_phase.files_references.any? { |reference| reference.path == "AppTests/UpdateCoordinatorTests.swift" }
+    app.source_build_phase.files_references.any? { |reference| reference.path.start_with?("AppTests/") }
 
   app_id = app.build_configurations.first.build_settings["PRODUCT_BUNDLE_IDENTIFIER"]
   raise "unexpected first app bundle identifier: #{app_id.inspect}" unless IDENTITIES.values.any? { |identity| identity.fetch("app") == app_id }

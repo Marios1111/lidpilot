@@ -16,7 +16,7 @@ import LidPilotRuntime
         #if DEBUG
         Window("LidPilot · UI Preview", id: "ui-preview") {
             if model.isPreview {
-                PilotPanel(model: model, onSettings: { delegate.showSettings() }, onWelcome: { delegate.showWelcome() })
+                PilotPanel(model: model, onSettings: { delegate.showSettings(section: $0) }, onWelcome: { delegate.showWelcome() })
                     .onAppear { delegate.model = model }
             }
         }
@@ -90,18 +90,23 @@ import LidPilotRuntime
         let panel = NSPopover()
         panel.behavior = .transient
         panel.contentViewController = NSHostingController(rootView: PilotPanel(model: model,
-            onSettings: { [weak self] in self?.showSettings() },
+            onSettings: { [weak self] section in self?.showSettings(section: section) },
             onWelcome: { [weak self] in self?.showWelcome() }))
         popover = panel
-        model.openPanel = { [weak self] in self?.togglePanel() }
-        model.openAgentSettings = { [weak self] in self?.showSettings(section: .agents) }
+        model.openPanel = { [weak self] in self?.showPanel() }
         model.onStatusChange = { [weak self] in self?.refreshMenuBar() }
         refreshMenuBar()
     }
 
     private func refreshMenuBar() {
         guard let model, let button = statusItem?.button else { return }
-        let symbol = model.controller.hasSession ? "laptopcomputer.and.arrow.down" : "laptopcomputer"
+        let symbol: String
+        switch model.controller.phase {
+        case .active: symbol = "laptopcomputer.and.arrow.down"
+        case .paused, .unverified, .recovery: symbol = "exclamationmark.triangle"
+        case .starting, .stopping, .updating: symbol = "clock"
+        case .off: symbol = "laptopcomputer"
+        }
         let agentState = model.controller.integrationsArmed ? "On" : "Off"
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "LidPilot, \(model.menuBarStatus), Agent Tasks \(agentState)")
         button.image?.isTemplate = true
@@ -109,29 +114,33 @@ import LidPilotRuntime
     }
 
     @objc private func togglePanel() {
+        if let popover, popover.isShown { popover.performClose(nil) }
+        else { showPanel() }
+    }
+
+    private func showPanel() {
         guard let popover, let button = statusItem?.button else { return }
-        if popover.isShown { popover.performClose(nil) }
-        else {
-            model?.refreshHelper()
-            NSApp.activate(ignoringOtherApps: true)
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            popover.contentViewController?.view.window?.makeKey()
-        }
+        model?.requestObservation()
+        NSApp.activate(ignoringOtherApps: true)
+        if !popover.isShown { popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY) }
+        popover.contentViewController?.view.window?.makeKey()
     }
 
     fileprivate func showSettings(section: SettingsSection? = nil) {
         guard let model else { return }
         popover?.performClose(nil)
+        model.refreshPermissions()
+        model.requestObservation()
         if settingsWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
+            let view = SettingsView(model: model, initialSection: section ?? .general)
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "LidPilot Settings"
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.center()
             settingsWindow = window
-        }
-        if let section {
+        } else if let section {
             settingsWindow?.contentViewController = NSHostingController(rootView: SettingsView(model: model, initialSection: section))
         }
         NSApp.setActivationPolicy(.regular)
@@ -155,6 +164,12 @@ import LidPilotRuntime
         NSApp.setActivationPolicy(.regular)
         welcomeWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        guard settingsWindow?.isVisible == true else { return }
+        model?.refreshPermissions()
+        model?.requestObservation()
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -222,11 +237,13 @@ extension Mode {
     var symbol: String {
         switch self { case .smart: "laptopcomputer.and.arrow.down"; case .display: "display"; case .closed: "laptopcomputer" }
     }
-    var detail: String {
+    func detail(keepDisplayAwake: Bool) -> String {
         switch self {
-        case .smart: "Screen ready when open. Dims when closed."
-        case .display: "For lectures, notes, and reading along."
-        case .closed: "For long tasks, with the lid open or closed."
+        case .smart: "Screen on when open. Closing the lid dims the built-in screen and keeps your Mac awake."
+        case .display: "Screen on while open. Closing the lid follows macOS settings."
+        case .closed: keepDisplayAwake
+            ? "Mac stays awake with the lid open or closed. The display may stay on."
+            : "Mac stays awake with the lid open or closed. The display can sleep."
         }
     }
 }
@@ -251,6 +268,8 @@ extension SessionPhase {
 
 extension AppModel {
     var menuBarStatus: String {
-        controller.integrationsArmed && !controller.hasSession && controller.phase == .off ? "Waiting for tasks" : controller.phase.title
+        if controller.phase == .active, let mode = controller.effectiveMode { return "\(mode.title) active" }
+        if controller.phase == .off && controller.integrationsArmed { return "Waiting for tasks" }
+        return controller.phase.title
     }
 }

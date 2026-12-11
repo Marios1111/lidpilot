@@ -22,6 +22,7 @@
 		4A5D46037266323E46A88440BE57D8D5 /* DiagnosticsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 641B8813205A1047C018F03858B5619E /* DiagnosticsStore.swift */; };
 		5021923246253D02F566A187CCFAB7E9 /* LidPilotCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3403A62D506505C959B6E8A0182D8094 /* LidPilotCore */; };
 		50D29B5F4964D9F5DDF72357BBA33481 /* lidpilot-cli in Embed lidpilot CLI */ = {isa = PBXBuildFile; fileRef = 3EF3257E1D621687AC0D46CD5504E175 /* lidpilot-cli */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		5D50FA7E23EF4D7681B260EF61AF2B75 /* AgentTasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842BF3F4B895423FB70954FAD1EED8EC /* AgentTasksView.swift */; };
 		5F27423114164E2042904E5D2231033E /* StateObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1FD3FDC2D198BEE21EA05EF588F271C /* StateObserver.swift */; };
 		60E9CBE9EC2203966F4F2726AE2E53C3 /* LidPilotRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = BC3EFFECA032F5B837EA436A733958B2 /* LidPilotRuntime */; };
 		61F89FD2F76EC9F0945529EA4BA9A31E /* GlobalShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = D73334080481166AA73049B82B9F2C3A /* GlobalShortcuts.swift */; };
@@ -37,14 +38,16 @@
 		85D74A53CABB744D78550DE2FE4320B4 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 13F0F8D73796683FD58495963E905DC8 /* LICENSE */; };
 		8D79B219ABAA5F07AA95AECD861B7731 /* StateObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1FD3FDC2D198BEE21EA05EF588F271C /* StateObserver.swift */; };
 		9B26E77E67E119C5BC13D11938098CBD /* DiagnosticsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 641B8813205A1047C018F03858B5619E /* DiagnosticsStore.swift */; };
+		A3D8225CF30AC5D41C4C0DD7 /* SessionPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBFF888960AE8891BA90D45D /* SessionPresentation.swift */; };
 		A7F511089207266B609AA365E6631457 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4D54426B52D836E29613466105926A8 /* SettingsView.swift */; };
-		5D50FA7E23EF4D7681B260EF61AF2B75 /* AgentTasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842BF3F4B895423FB70954FAD1EED8EC /* AgentTasksView.swift */; };
 		AC477CC4C1AC3A69AF4FE2DA6BD77306 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A8FB209912EC6602195B0E1646086CC3 /* Sparkle */; };
 		B4F19F1EEDB68CC9AEF4BDC9D347FD24 /* UpdateOwnership.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0076613B7EDA8ED756EEC0D28DC837 /* UpdateOwnership.swift */; };
+		B8F3F438D3987E7410A18CE1 /* SessionPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBFF888960AE8891BA90D45D /* SessionPresentation.swift */; };
 		D4696C0D9318A73AA6705FB26BB0B088 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = FAA7E4651558CED4A0F9B19799792F83 /* Sparkle */; };
 		D7BE6573E12861ABDC93677308EBF8A1 /* PreviewHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 774B5D7C28EF761CEB6D67A88471D813 /* PreviewHarness.swift */; };
 		DCA32B86D9807B80963AAD1311F252A1 /* PilotPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C27853A8FFF86CA64C3B83E608F7C26 /* PilotPanel.swift */; };
 		DF831431C6D302F06D7CA2ED978C9EB5 /* THIRD_PARTY_NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = C5C171D0CE857EC169C86906C50199EE /* THIRD_PARTY_NOTICES.md */; };
+		E7A1485950BEF05E08752B01 /* SessionPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D95DCC355C379415FBCEDE7 /* SessionPresentationTests.swift */; };
 		E9B2EC2D2FCC955017CDA8D3DCE3FCB9 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7663512776F02A2C2E1DC64BADFCD24 /* main.swift */; };
 		F401772B1A379931353B28173E073615 /* LidPilotRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 3A06224E51BC7F68759C13C3229E925C /* LidPilotRuntime */; };
 		F8C2DEE4E7BF843F6405937D18410CD2 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C3F2EF11160E6FCEBCBDAC860C4AB2B /* WelcomeView.swift */; };
@@ -94,6 +97,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0D95DCC355C379415FBCEDE7 /* SessionPresentationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SessionPresentationTests.swift; path = AppTests/SessionPresentationTests.swift; sourceTree = "<group>"; };
 		13F0F8D73796683FD58495963E905DC8 /* LICENSE */ = {isa = PBXFileReference; includeInIndex = 1; path = LICENSE; sourceTree = "<group>"; };
 		16537F856E6E4DEAD23EBDFD03B1D97E /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = App/Assets.xcassets; sourceTree = "<group>"; };
 		2C27853A8FFF86CA64C3B83E608F7C26 /* PilotPanel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PilotPanel.swift; path = App/PilotPanel.swift; sourceTree = "<group>"; };
@@ -105,6 +109,7 @@
 		641B8813205A1047C018F03858B5619E /* DiagnosticsStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DiagnosticsStore.swift; path = App/DiagnosticsStore.swift; sourceTree = "<group>"; };
 		774B5D7C28EF761CEB6D67A88471D813 /* PreviewHarness.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PreviewHarness.swift; path = App/PreviewHarness.swift; sourceTree = "<group>"; };
 		828BE939B0913224C619D0B0A9BD22AB /* HelperManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HelperManager.swift; path = App/HelperManager.swift; sourceTree = "<group>"; };
+		842BF3F4B895423FB70954FAD1EED8EC /* AgentTasksView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AgentTasksView.swift; path = App/AgentTasksView.swift; sourceTree = "<group>"; };
 		8C3F2EF11160E6FCEBCBDAC860C4AB2B /* WelcomeView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WelcomeView.swift; path = App/WelcomeView.swift; sourceTree = "<group>"; };
 		903D869E4E5535637963BB07C7DCA36B /* Version.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
 		9A4F9B02E3278110737E1002056860A2 /* com.lidpilot.app.dev.helper.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; name = com.lidpilot.app.dev.helper.plist; path = Config/LaunchDaemons/com.lidpilot.app.dev.helper.plist; sourceTree = "<group>"; };
@@ -112,7 +117,6 @@
 		A01FCE712594AADDC70E2947D1FDA097 /* AppModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppModel.swift; path = App/AppModel.swift; sourceTree = "<group>"; };
 		B1FD3FDC2D198BEE21EA05EF588F271C /* StateObserver.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StateObserver.swift; path = App/StateObserver.swift; sourceTree = "<group>"; };
 		B4D54426B52D836E29613466105926A8 /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SettingsView.swift; path = App/SettingsView.swift; sourceTree = "<group>"; };
-		842BF3F4B895423FB70954FAD1EED8EC /* AgentTasksView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AgentTasksView.swift; path = App/AgentTasksView.swift; sourceTree = "<group>"; };
 		BF4ABB0EF5711A9ECD01E0CB4D4F3D48 /* LidPilot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; name = LidPilot.app; path = LidPilot.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C5C171D0CE857EC169C86906C50199EE /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; includeInIndex = 1; path = THIRD_PARTY_NOTICES.md; sourceTree = "<group>"; };
 		CA685F94416E9BFF899DC7B14FCF546A /* LidPilotApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LidPilotApp.swift; path = App/LidPilotApp.swift; sourceTree = "<group>"; };
@@ -121,6 +125,7 @@
 		D956C0FD24F63AA7943030461CB50F45 /* LidPilotAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; name = LidPilotAppTests.xctest; path = LidPilotAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		EC9A1A945AD4DA839ECB1C5D4F7C6BD6 /* UpdateCoordinatorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = UpdateCoordinatorTests.swift; path = AppTests/UpdateCoordinatorTests.swift; sourceTree = "<group>"; };
 		F7663512776F02A2C2E1DC64BADFCD24 /* main.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = main.swift; path = CLI/main.swift; sourceTree = "<group>"; };
+		FBFF888960AE8891BA90D45D /* SessionPresentation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SessionPresentation.swift; path = App/SessionPresentation.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -201,6 +206,7 @@
 				9F2A6D64F88DE0A07C73150585584972 /* UpdateCoordinator.swift */,
 				5F0076613B7EDA8ED756EEC0D28DC837 /* UpdateOwnership.swift */,
 				8C3F2EF11160E6FCEBCBDAC860C4AB2B /* WelcomeView.swift */,
+				FBFF888960AE8891BA90D45D /* SessionPresentation.swift */,
 			);
 			name = App;
 			sourceTree = "<group>";
@@ -209,6 +215,7 @@
 			isa = PBXGroup;
 			children = (
 				EC9A1A945AD4DA839ECB1C5D4F7C6BD6 /* UpdateCoordinatorTests.swift */,
+				0D95DCC355C379415FBCEDE7 /* SessionPresentationTests.swift */,
 			);
 			name = AppTests;
 			sourceTree = "<group>";
@@ -474,6 +481,7 @@
 				00F9B1F4DE521F7DC90812838D49CC7A /* UpdateCoordinator.swift in Sources */,
 				6D02E1706C29B78E3CBC7D3D181A015C /* UpdateOwnership.swift in Sources */,
 				F8C2DEE4E7BF843F6405937D18410CD2 /* WelcomeView.swift in Sources */,
+				B8F3F438D3987E7410A18CE1 /* SessionPresentation.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -489,6 +497,8 @@
 				4A5D46037266323E46A88440BE57D8D5 /* DiagnosticsStore.swift in Sources */,
 				5F27423114164E2042904E5D2231033E /* StateObserver.swift in Sources */,
 				7F38A84AFFD0CF18E9234263CA146365 /* UpdateCoordinatorTests.swift in Sources */,
+				A3D8225CF30AC5D41C4C0DD7 /* SessionPresentation.swift in Sources */,
+				E7A1485950BEF05E08752B01 /* SessionPresentationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

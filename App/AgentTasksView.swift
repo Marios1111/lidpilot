@@ -8,51 +8,42 @@ struct AgentTaskControl: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        let protected = model.controller.protectedWorkloads.lazy.filter { $0.source != .command }.count
+        let color: Color = protected > 0 ? .green : hasUnknownAgentTask ? .orange : .secondary
+        VStack(alignment: .leading, spacing: 5) {
+            Toggle(isOn: Binding(get: { model.controller.integrationsArmed }, set: { model.armTasks($0) })) {
                 Label("Agent Tasks", systemImage: "bolt.circle")
                     .font(.subheadline.weight(.semibold))
-                Spacer()
-                Toggle("Keep awake for agent tasks", isOn: Binding(get: { model.controller.integrationsArmed }, set: { model.armTasks($0) }))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                    .disabled(model.changingAgentTasks || (!model.controller.integrationsArmed && !model.canEnableAgentTasks))
-                    .accessibilityLabel("Keep awake for agent tasks")
-                    .accessibilityHint(model.agentTaskHint)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Image(systemName: statusSymbol)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(statusColor)
-                    .accessibilityHidden(true)
-                Text(model.agentTaskStatus)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(statusColor)
-                    .fixedSize(horizontal: false, vertical: true)
+            .toggleStyle(.switch).controlSize(.small)
+            .disabled(model.changingAgentTasks || (!model.controller.integrationsArmed && !model.canEnableAgentTasks))
+            .accessibilityLabel("Keep awake for agent tasks")
+            .accessibilityHint(model.agentTaskHint)
+            if model.controller.integrationsArmed || hasUnknownAgentTask {
+                Label(model.agentTaskStatus(protected: protected), systemImage: protected > 0 ? "bolt.fill" : hasUnknownAgentTask ? "questionmark.circle" : "clock")
+                    .font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                    .labelStyle(TaskStatusStyle(color: color))
             }
-            .accessibilityElement(children: .combine)
             Text(model.agentTaskHint).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let error = model.controlError, model.cliEnabled {
-                Text(error).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    private var hasProtectedAgentTask: Bool {
-        model.controller.protectedWorkloads.contains { $0.source != .command }
-    }
     private var hasUnknownAgentTask: Bool {
         model.controller.workloads.records.contains { $0.source != .command && $0.state == .unknown }
     }
-    private var statusSymbol: String {
-        if hasProtectedAgentTask { return "bolt.fill" }
-        if hasUnknownAgentTask { return "questionmark.circle.fill" }
-        return model.controller.integrationsArmed ? "clock" : "circle"
-    }
-    private var statusColor: Color {
-        if hasProtectedAgentTask { return .green }
-        if hasUnknownAgentTask { return .orange }
-        return model.controller.integrationsArmed ? .accentColor : .secondary
+    private struct TaskStatusStyle: LabelStyle {
+        let color: Color
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(spacing: 7) {
+                configuration.icon.foregroundStyle(color).accessibilityHidden(true)
+                configuration.title
+            }
+        }
     }
 }
 
@@ -61,37 +52,34 @@ struct WorkloadActivityView: View {
     var agents = true
     var limit = 3
 
-    private var protectedIDs: Set<String> { Set(model.controller.protectedWorkloads.map(\.id)) }
-    private var records: [WorkloadRecord] {
-        let held = protectedIDs
-        return model.controller.workloads.records.filter { ($0.source != .command) == agents }.sorted {
+    var body: some View {
+        let held = Set(model.controller.protectedWorkloads.map(\.id))
+        let records = model.controller.workloads.records.filter { ($0.source != .command) == agents }.sorted {
             if held.contains($0.id) != held.contains($1.id) { return held.contains($0.id) }
             return $0.updatedAt.continuousSeconds > $1.updatedAt.continuousSeconds
         }
-    }
-    var body: some View {
-        ForEach(Array(records.prefix(limit))) { record in
+        ForEach(records.prefix(limit)) { record in
+            let protected = held.contains(record.id)
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Image(systemName: protectedIDs.contains(record.id) ? "bolt.fill" : (record.state == .unknown ? "questionmark.circle" : "circle"))
-                    .foregroundStyle(protectedIDs.contains(record.id) ? Color.green : (record.state == .unknown ? Color.orange : Color.secondary))
+                Image(systemName: protected ? "bolt.fill" : (record.state == .unknown ? "questionmark.circle" : "circle"))
+                    .foregroundStyle(protected ? Color.green : (record.state == .unknown ? Color.orange : Color.secondary))
                     .accessibilityHidden(true)
                 Text(record.source.agentTitle + (record.taskID == nil ? "" : " · subtask"))
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: 4)
-                Text(stateLabel(record))
+                Text(stateLabel(record, held: protected))
                     .font(.caption)
-                    .foregroundStyle(record.state == .unknown ? Color.orange : Color.secondary)
+                    .foregroundStyle(record.state == .unknown ? Color.primary : Color.secondary)
                     .multilineTextAlignment(.trailing)
             }.font(.caption).accessibilityElement(children: .combine)
         }
         if records.count > limit {
-            Text("\(records.count - limit) more · all task details in Diagnostics")
+            Text("\(records.count - limit) more in the diagnostic report")
                 .font(.caption2).foregroundStyle(.secondary)
         }
     }
-    private func stateLabel(_ record: WorkloadRecord) -> String {
-        let held = protectedIDs.contains(record.id)
+    private func stateLabel(_ record: WorkloadRecord, held: Bool) -> String {
         switch record.state {
         case .working: return held ? "Working · awake" : "Not protected"
         case .waiting: return held ? "Waiting · grace period" : "Waiting · released"
@@ -119,7 +107,7 @@ struct AgentTasksSettings: View {
             connection(.codex)
         }
         Section("Task behavior") {
-            Text("For desktop automation, turn on Prevent automatic lock in the menu bar before starting. The display may stay on; manual Lock still works. It cannot unlock an already locked Mac.")
+            Text("For desktop automation, choose Prevent automatic lock before starting. It may keep the display on and cannot unlock your Mac.")
                 .font(.caption).foregroundStyle(.secondary)
             Picker("While an agent works", selection: $model.workloadMode) {
                 ForEach(Mode.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -133,7 +121,7 @@ struct AgentTasksSettings: View {
                 Picker("If events go missing", selection: $model.staleAfter) {
                     ForEach([60.0, 300, 900, 1800], id: \.self) { Text("\(Int($0 / 60)) minutes").tag($0) }
                 }.disabled(model.controller.hasSession)
-                Text("Missing events are marked unknown, never finished. Turns settle for 3 seconds; each task has an 8-hour maximum.")
+                Text("Missing events are marked unknown, never finished. Turns settle for 3 seconds. Each task has an 8-hour limit.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -156,7 +144,7 @@ struct AgentTasksSettings: View {
         } else {
             Text("No event received in this monitoring period.").font(.caption).foregroundStyle(.secondary)
         }
-        if let error = model.hookSetupErrors[source] { Text(error).font(.caption).foregroundStyle(.orange) }
+        if let error = model.hookSetupErrors[source] { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
         HStack {
             if installation == .installed && !model.cliEnabled {
                 Button("Enable Local Connection") { model.cliEnabled = true }
@@ -166,10 +154,10 @@ struct AgentTasksSettings: View {
                 Button("Remove Connection") { model.configureAgent(source, install: false) }
             }
         }.disabled(configurationLocked || model.isPreview)
-        Text("Connect adds LidPilot's hooks and lets programs running as your Mac user control LidPilot. Other hooks stay unchanged. Protection starts with the switch above.")
+        Text("Connecting adds hooks and lets local programs running as you control LidPilot. Other hooks stay unchanged.")
             .font(.caption).foregroundStyle(.secondary)
         if source == .codex {
-            Text("Next: review and trust the new hooks in Codex, then turn on Agent Tasks above and start a new local turn. Until an event arrives, delivery is unconfirmed.")
+            Text("Review the hooks in Codex, turn on Agent Tasks, then start a local turn. The first event confirms the connection.")
                 .font(.caption).foregroundStyle(.secondary)
             Link("Codex hook review instructions ↗", destination: URL(string: "https://developers.openai.com/codex/hooks/#review-and-trust-hooks")!)
                 .font(.caption)
