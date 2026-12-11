@@ -14,6 +14,24 @@
 - Two new hostless fixtures reproduced duplicate helper unregistration and
   a spurious Off event when a Start won update admission. Only a prepared
   check may unwind its helper state. A same-build interrupted check can retry.
+- Reviewed source `f8bc8d2` on `dev` keeps independent system, display and
+  helper deadlines. Unchanged task events reschedule the earliest heartbeat
+  without publishing another session transition. Preserve the final safety
+  sample and require explicit Off on both helper and app cleanup paths,
+  including replies from earlier helper builds. The idle watchdog skips the
+  mutation fence only after a healthy bootstrap with no unresolved state.
+- The native panel separates preference, manual request and effective mode.
+  `scripts/smoke-ui.sh` now requires 46 fresh renders and a simulated sleep
+  while monitoring is armed. Use `LIDPILOT_UI_TESTING=1` on the isolated
+  Debug executable. The UI driver can reopen a closed bundle without this
+  environment. One extra idle Debug process was identified and stopped by
+  exact path and PID after verifying it held no assertions.
+- [Verification and attended follow-up](docs/VERIFICATION.md) record the
+  203 passing local tests, separate instrumentation checks, 65-second CLI
+  smoke and limits of the timing observations. No installed candidate, live
+  helper transition, physical display, spoken VoiceOver or release acceptance.
+  The local LidPilot review gallery is outside the worktree. No captures,
+  raw diagnostics or profiling logs belong in a release.
 
 ## 2026-11-12 — Actual notarized release installed; test junk removed
 

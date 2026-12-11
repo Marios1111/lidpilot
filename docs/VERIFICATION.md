@@ -1,5 +1,71 @@
 # LidPilot verification
 
+## Session and interface review on dev — December 12, 2026
+
+Source `f8bc8d2` was evaluated locally against `e9af9b0` on arm64 macOS
+27.3. The installed 2.0.3 build 21 stayed in place. Before and after the
+review the Mac reported AC power, closed lid, SleepDisabled 1, one installed
+helper and both idle assertions held by the installed app. Those readings
+describe the pre-existing session. No physical transition or panel-power
+measurement was made for this revision.
+
+- Ad-hoc Debug and Release built. Deep strict verification of the local
+  Release succeeded. The mock entry points were absent from the app and
+  helper executables. No publisher credentials or notarization were used.
+- 146 Runtime, 34 Core and 23 hostless app tests passed, up from 122, 34 and
+  16. The separate profiling configuration passed 150 tests, plus one Python
+  report test. Project generation checks and disposable release fixtures passed.
+- The Debug harness checked 46 fresh native renders including all eight
+  Settings sections, light and dark appearances, an unavailable helper and
+  recovery. The preview also checked disarming across simulated sleep while
+  waiting for a task. Keyboard and macOS accessibility tree inspection covered
+  session actions, sidebar navigation, shortcut recording and report preview.
+  Spoken VoiceOver and physical menu-bar placement still need attended review.
+- The CLI smoke test passed, including 65 seconds of hooks without a status
+  poll to renew the lease. Two 30-hook Debug comparisons ended Off with
+  sequence 31. Diagnostic rows went from 33 to 2 in each. App CPU time went
+  from 150 to 80 ms and 240 to 90 ms. Median CLI round trips including
+  process startup were **slower** (14.05 to 20.58 ms and 29.35 to 38.40 ms).
+  These short mock runs do not establish end-to-end speed or energy savings.
+
+### Remaining attended checks for this revision
+
+Use the [hardware procedure](HARDWARE_VALIDATION.md) with separate approval
+for each intrusive test. Keep the [recovery instructions](RECOVERY.md) open.
+
+1. Save work and use a ventilated test Mac with a disposable workload. Start
+   on AC with the lid open, the matching publisher-signed app and helper, no
+   other controller and no existing session. Check `pmset -g`, `pmset -g batt`
+   and `pmset -g assertions`. Stop if SleepDisabled is not 0 or a prior
+   LidPilot assertion remains. Never force a clean baseline.
+2. Verify Off at launch and login. Deny helper approval and check that setup
+   opens Helper & Recovery and Keep Screen On remains available. After
+   approval, verify helper identity, build, single registration and read-back.
+3. Run each mode separately with the lock option off. Compare timestamps,
+   actual lid state, flags and assertions before close, after close and on
+   reopen. Keep Screen On must leave lid policy to macOS. Check Follow Lid
+   restores saved built-in brightness, preserves newer manual changes and
+   leaves auto-brightness alone. Keep Mac Running must allow display sleep.
+   Repeat with a direct display attached and detached. Check the external
+   display independently. Record physical observations separately from flags.
+4. Repeat with automatic-lock prevention opted in. Confirm manual Lock
+   still works. Overlap a short display session with a longer closed-lid
+   task, then reverse the order. Check that only the expired hold is removed
+   and switching modes retains the original manual end time.
+5. Test unplug and reconnect with battery permission off and on. Verify the
+   configured battery cutoff in all modes and Low Power Mode behavior for
+   helper modes. Use normal conditions only. Keep injected heat tests in
+   mocks. Sleep/wake and switch users with tasks waiting and active. Verify
+   no automatic restart or late-hook reactivation.
+6. With the lid open, exercise signed disconnect and watchdog recovery under
+   G3/G4. Check unresolved cleanup remains visible and Stop & Sleep does
+   not request sleep until cleanup is verified. Quit and relaunch. Check
+   Off, no owned lease or assertions, flag 0, restored brightness, retained
+   preferences and a single helper. Verify VoiceOver speech, focus and
+   transient popover behavior. G5 update and replacement tests are separate.
+
+The existing release record below remains specific to the published build.
+
 ## Published 2.0.3 installed on the owner's Mac — November 12, 2026
 
 The actual notarized public release now replaces the local test candidate.
