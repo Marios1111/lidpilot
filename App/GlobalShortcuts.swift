@@ -337,8 +337,8 @@ struct ShortcutSettingsView: View {
                 }
             }
             Text("No Accessibility permission is needed.")
-                .font(.caption).foregroundStyle(.secondary)
-            Text(shortcuts.status).font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.supportingText)
+            Text(shortcuts.status).font(.caption).foregroundStyle(.supportingText)
             if let error = shortcuts.error {
                 Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary).accessibilityLabel("Shortcut error: \(error)")
             }

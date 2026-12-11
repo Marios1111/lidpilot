@@ -25,7 +25,7 @@ struct AgentTaskControl: View {
                     .font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
                     .labelStyle(TaskStatusStyle(color: color))
             }
-            Text(model.agentTaskHint).font(.caption).foregroundStyle(.secondary)
+            Text(model.agentTaskHint).font(.caption).foregroundStyle(.supportingText)
                 .fixedSize(horizontal: false, vertical: true)
             if let error = model.controlError, model.cliEnabled {
                 Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
@@ -70,13 +70,13 @@ struct WorkloadActivityView: View {
                 Spacer(minLength: 4)
                 Text(stateLabel(record, held: protected))
                     .font(.caption)
-                    .foregroundStyle(record.state == .unknown ? Color.primary : Color.secondary)
+                    .foregroundStyle(record.state == .unknown ? Color.primary : Color.supportingText)
                     .multilineTextAlignment(.trailing)
             }.font(.caption).accessibilityElement(children: .combine)
         }
         if records.count > limit {
             Text("\(records.count - limit) more in the diagnostic report")
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(.caption2).foregroundStyle(.supportingText)
         }
     }
     private func stateLabel(_ record: WorkloadRecord, held: Bool) -> String {
@@ -100,20 +100,20 @@ struct AgentTasksSettings: View {
             AgentTaskControl(model: model)
             Toggle("Show Agent Tasks in the menu bar", isOn: $model.showAgentControls)
             Text("Hidden controls reappear while Agent Tasks is on. Switching off agent protection keeps manual sessions and command tasks running.")
-                .font(.caption).foregroundStyle(.secondary)
-            if let message = model.agentSetupMessage { Text(message).font(.caption).foregroundStyle(.secondary) }
+                .font(.caption).foregroundStyle(.supportingText)
+            if let message = model.agentSetupMessage { Text(message).font(.caption).foregroundStyle(.supportingText) }
         }
         Section("Connect Codex") {
             connection(.codex)
         }
         Section("Task behavior") {
             Text("For desktop automation, choose Prevent automatic lock before starting. It may keep the display on and cannot unlock your Mac.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.supportingText)
             Picker("While an agent works", selection: $model.workloadMode) {
                 ForEach(Mode.allCases, id: \.self) { Text($0.title).tag($0) }
             }.disabled(configurationLocked)
             Text("Turn on Agent Tasks before starting a new turn. Launch, Turn Off All Requests, and safety pauses switch it off again.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.supportingText)
             DisclosureGroup("Waiting & missing events") {
                 Picker("Release after waiting", selection: $model.waitingGrace) {
                     ForEach([30.0, 60, 120, 300, 600], id: \.self) { Text($0 < 60 ? "30 seconds" : "\(Int($0 / 60)) minutes").tag($0) }
@@ -122,7 +122,7 @@ struct AgentTasksSettings: View {
                     ForEach([60.0, 300, 900, 1800], id: \.self) { Text("\(Int($0 / 60)) minutes").tag($0) }
                 }.disabled(model.controller.hasSession)
                 Text("Missing events are marked unknown, never finished. Turns settle for 3 seconds. Each task has an 8-hour limit.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.supportingText)
             }
         }
         Section {
@@ -136,13 +136,13 @@ struct AgentTasksSettings: View {
             Label(model.hookSetupErrors[source] != nil ? "Cannot read configuration" : (installation == .installed ? "Hooks installed" : (installation == .needsRepair ? "Connection needs repair" : "Not set up in this folder")),
                   systemImage: installation == .installed ? "checkmark.circle" : "circle.dashed")
             Spacer()
-            Text("Experimental").font(.caption).foregroundStyle(.secondary)
+            Text("Experimental").font(.caption).foregroundStyle(.supportingText)
             Button("Refresh") { model.refreshHookSetup() }.controlSize(.small)
         }
         if let date = model.lastHookReceived[source] {
             LabeledContent("Last event received") { Text(date, style: .time).monospacedDigit() }
         } else {
-            Text("No event received in this monitoring period.").font(.caption).foregroundStyle(.secondary)
+            Text("No event received in this monitoring period.").font(.caption).foregroundStyle(.supportingText)
         }
         if let error = model.hookSetupErrors[source] { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
         HStack {
@@ -155,25 +155,25 @@ struct AgentTasksSettings: View {
             }
         }.disabled(configurationLocked || model.isPreview)
         Text("Connecting adds hooks and lets local programs running as you control LidPilot. Other hooks stay unchanged.")
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.caption).foregroundStyle(.supportingText)
         if source == .codex {
             Text("Review the hooks in Codex, turn on Agent Tasks, then start a local turn. The first event confirms the connection.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.supportingText)
             Link("Codex hook review instructions ↗", destination: URL(string: "https://developers.openai.com/codex/hooks/#review-and-trust-hooks")!)
                 .font(.caption)
         } else {
             Text("Restart Claude Code after connecting. Some turn endings cannot be matched safely, so protection may continue until the missing-event limit.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.supportingText)
         }
         DisclosureGroup("Configuration & compatibility") {
             Text((model.hookConfigURL(source).path as NSString).abbreviatingWithTildeInPath)
                 .font(.caption.monospaced()).textSelection(.enabled)
             Button("Choose Config Folder…") { model.chooseHookConfig(source) }.disabled(configurationLocked || model.isPreview)
             Text("Experimental · \(source.agentTitle) adapter \(HookSignal.versions[source] ?? "unknown"). Local tasks only; cloud and remote tasks are not monitored. Prompts and transcripts are never stored.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.supportingText)
             if source == .codex {
                 Text("If your desktop build has no hook review, use /hooks in Codex CLI with this same configuration. LidPilot never changes Codex's trust or permission settings.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.supportingText)
             }
         }
     }

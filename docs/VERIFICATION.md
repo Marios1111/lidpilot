@@ -11,9 +11,10 @@ measurement was made for this revision.
 
 The [first hosted run](https://github.com/Marios1111/lidpilot/actions/runs/48900323711)
 on `477b77a` passed the package tests, then Swift 6.2.4 crashed compiling
-the lock toggle in `PilotPanel.swift`. The compatibility follow-up uses an
-explicit setter closure, matching Settings. This is the only code change
-from `f8bc8d2`. The original CI workflow and validation steps are unchanged.
+the lock toggle in `PilotPanel.swift`. The compatibility follow-up `1d5cc86`
+uses an explicit setter closure, matching Settings. A subsequent contrast
+pass adjusts secondary instructions only. The original CI workflow and
+validation steps are unchanged.
 
 - Ad-hoc Debug and Release built. Deep strict verification of the local
   Release succeeded. The mock entry points were absent from the app and
@@ -27,6 +28,12 @@ from `f8bc8d2`. The original CI workflow and validation steps are unchanged.
   waiting for a task. Keyboard and macOS accessibility tree inspection covered
   session actions, sidebar navigation, shortcut recording and report preview.
   Spoken VoiceOver and physical menu-bar placement still need attended review.
+- In the light preview, the sampled selected-mode instruction improved from
+  4.13:1 to 6.01:1 and Welcome's first mode description from 3.06:1 to 5.95:1.
+  Final dark readings were 7.42:1 and 6.92:1. These compare glyph interiors
+  against nearby fills immediately before and after the contrast pass.
+  They cover the sampled text only. All 46 views rendered again with the
+  same layout measurements. Debug, Release and app tests passed again.
 - The CLI smoke test passed, including 65 seconds of hooks without a status
   poll to renew the lease. Two 30-hook Debug comparisons ended Off with
   sequence 31. Diagnostic rows went from 33 to 2 in each. App CPU time went

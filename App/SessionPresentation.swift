@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import LidPilotCore
 import LidPilotRuntime
 
@@ -77,4 +78,9 @@ extension AppModel {
     var presentation: SessionPresentation {
         SessionPresentation(controller: controller, preference: selectedMode, helperReady: closedLidReady)
     }
+}
+
+extension ShapeStyle where Self == Color {
+    /// Small instructions need more contrast than the native secondary label on tinted rows.
+    static var supportingText: Color { Color.primary.opacity(0.82) }
 }

@@ -165,7 +165,7 @@ struct SettingsView: View {
         .sheet(isPresented: $showingExport) {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Review before exporting").font(.title2.weight(.semibold))
-                Text("This local report contains power status and recent LidPilot events. Review its contents before sharing.").foregroundStyle(.secondary)
+                Text("This local report contains power status and recent LidPilot events. Review its contents before sharing.").foregroundStyle(.supportingText)
                 ScrollView { Text(model.exportPreview).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                     .padding(12).background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
                 HStack {
@@ -193,7 +193,7 @@ struct SettingsView: View {
                 Picker("Session duration", selection: $model.duration) {
                     ForEach(DurationChoice.allCases) { Text($0.title).tag($0) }
                 }.disabled(model.controller.hasSession)
-                Text("These choices apply the next time you start a session.").font(.caption).foregroundStyle(.secondary)
+                Text("These choices apply the next time you start a session.").font(.caption).foregroundStyle(.supportingText)
             }
             Section("Startup and notifications") {
                 Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLogin($0) }))
@@ -204,7 +204,7 @@ struct SettingsView: View {
                     Text("Allow LidPilot in System Settings → General → Login Items & Extensions to launch at login.")
                         .font(.caption)
                 } else {
-                    Text("LidPilot opens with all sessions off.").font(.caption).foregroundStyle(.secondary)
+                    Text("LidPilot opens with all sessions off.").font(.caption).foregroundStyle(.supportingText)
                 }
                 if let error = model.notificationError { Text(error).font(.caption) }
                 if let error = model.loginError { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
@@ -216,11 +216,11 @@ struct SettingsView: View {
                     .disabled(!model.canChangeDesktopAvailability)
                     .accessibilityHint("The same choice is available in the menu-bar popover. Manual Lock remains available.")
                 Text("During sessions, this keeps the display from sleeping and may prevent automatic lock. It never unlocks your Mac or changes your password settings.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.supportingText)
                 Text(model.canChangeDesktopAvailability
                      ? "Start while unlocked. Follow Lid still dims the built-in display when closed."
                      : "Turn off sessions and Agent Tasks to change this setting.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.supportingText)
                 if let error = model.desktopAvailabilityError { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
             }
         }
@@ -232,7 +232,7 @@ struct SettingsView: View {
                     ForEach([10, 20, 30], id: \.self) { Text("\($0)% remaining").tag($0) }
                 }
                 Text("The battery cutoff applies to every mode, including Keep Screen On.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.supportingText)
             }.disabled(model.controller.hasSession)
             Section("Follow Lid and Keep Mac Running") {
                 Toggle("Allow sessions on battery", isOn: $model.allowBattery)
@@ -241,15 +241,15 @@ struct SettingsView: View {
                 Text(model.allowBattery
                      ? "These modes can run on battery until a safety limit is reached."
                      : "Unplugging pauses these modes, even with the lid open.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.supportingText)
             }.disabled(model.controller.hasSession)
             Section("Heat and ventilation") {
                 statusRow("Thermal protection", value: "Always on")
-                Text("Serious or critical thermal pressure ends the session. Safety pauses require an explicit restart.").font(.caption).foregroundStyle(.secondary)
+                Text("Serious or critical thermal pressure ends the session. Safety pauses require an explicit restart.").font(.caption).foregroundStyle(.supportingText)
             }
             Section {
                 Text("Change these settings while sessions are off. Keep your Mac on a ventilated surface, never in a bag.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.supportingText)
             }
         }
     }
@@ -259,14 +259,14 @@ struct SettingsView: View {
                 Toggle("Allow local CLI control", isOn: $model.cliEnabled)
                     .disabled(model.controller.hasSession || model.controller.updateBarrier)
                 Text("Lets scripts running as your Mac user ask this app to start, stop, and report status. Every action uses the same safety checks.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.supportingText)
                 Button("Install CLI in a Folder…") { model.installCLI() }
                 Text("Creates a lidpilot link in a folder you choose. Existing files and shell settings are preserved.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.supportingText)
             }
             Section {
                 Text("For Codex and Claude Code, use Agent Tasks. You do not need to install a shell command for that connection.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.supportingText)
                 Button("Open Agent Tasks") { section = .agents }
                 if let error = model.controlError { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
             }
@@ -276,7 +276,7 @@ struct SettingsView: View {
         Group {
             Section("Closed-lid support") {
                 statusRow("Helper", value: model.isPreview ? "Simulated" : model.helper.label)
-                Text("Follow Lid and Keep Mac Running use a privileged helper to change one sleep setting. Keep Screen On works without it.").font(.caption).foregroundStyle(.secondary)
+                Text("Follow Lid and Keep Mac Running use a privileged helper to change one sleep setting. Keep Screen On works without it.").font(.caption).foregroundStyle(.supportingText)
                 HStack {
                     Button(model.helper.status == .requiresApproval ? "Open System Settings" : "Enable Helper") {
                         if model.helper.status == .requiresApproval { model.helper.openApproval() } else { model.approveHelper() }
@@ -331,17 +331,17 @@ struct SettingsView: View {
                     ForEach(UpdateMethod.allCases) { Text($0.title).tag($0) }
                 }.disabled(model.updater?.isBusy == true || model.controller.updateBarrier)
                 Text(model.updateOwnership.selectionDescription + ". You can choose a method if detection is incorrect.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.supportingText)
                 if model.updateOwnership.method == .homebrew {
                     Text("Turn Off before running brew upgrade --cask lidpilot. Homebrew owns replacement; Sparkle is disabled.")
-                        .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        .font(.caption).foregroundStyle(.supportingText).textSelection(.enabled)
                 } else if model.updateOwnership.method == .manual {
                     Link("Download a signed release", destination: URL(string: "https://lidpilot.app")!)
                 }
             }
             Section("In-app updates") {
                 if let updater = model.updater {
-                    Text(updater.status).font(.subheadline).foregroundStyle(.secondary)
+                    Text(updater.status).font(.subheadline).foregroundStyle(.supportingText)
                     Toggle("Check for updates automatically", isOn: Binding(get: { updater.automaticChecks }, set: { updater.automaticChecks = $0 }))
                         .disabled(!updater.configured || model.updateOwnership.method != .sparkle)
                     Button("Check for Updates…") { updater.check() }
@@ -350,7 +350,7 @@ struct SettingsView: View {
             }
             Section {
                 Text("Automatic checks run about once a day when enabled. To install, open the lid and turn off sessions. LidPilot verifies helper cleanup before installing.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.supportingText)
             }
         }
     }
@@ -360,7 +360,7 @@ struct SettingsView: View {
                 statusRow("Session", value: model.menuBarStatus)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.controller.message).font(.subheadline)
-                    Text(ControlStatus(controller: model.controller).nextStep).font(.caption).foregroundStyle(.secondary)
+                    Text(ControlStatus(controller: model.controller).nextStep).font(.caption).foregroundStyle(.supportingText)
                 }
             }
             Section {
@@ -377,7 +377,7 @@ struct SettingsView: View {
                 }
             }
             Section("Diagnostics") {
-                Text("Events stay on this Mac for up to 7 days (5 MB limit). Reports include task status and identifiers. They omit command arguments and agent content.").font(.caption).foregroundStyle(.secondary)
+                Text("Events stay on this Mac for up to 7 days (5 MB limit). Reports include task status and identifiers. They omit command arguments and agent content.").font(.caption).foregroundStyle(.supportingText)
                 HStack {
                     Button("Copy Status") { model.copyStatus() }
                     Button("Preview Export…") {

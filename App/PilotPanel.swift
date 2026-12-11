@@ -86,7 +86,7 @@ struct PilotPanel: View {
             #if DEBUG
             if model.isPreview && showsPreviewNotice {
                 Label("Preview · power controls are simulated", systemImage: "testtube.2")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.supportingText)
             }
             #endif
             if let message = statusMessage(session) {
@@ -164,7 +164,7 @@ struct PilotPanel: View {
                             Text("Active").font(.caption.weight(.semibold))
                         }
                     }
-                    Text(detail).font(.caption).foregroundStyle(Color.primary.opacity(contrast == .increased ? 1 : 0.7))
+                    Text(detail).font(.caption).foregroundStyle(contrast == .increased ? Color.primary : Color.supportingText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -198,7 +198,7 @@ struct PilotPanel: View {
             Text(!model.canChangeDesktopAvailability ? "Turn off sessions and Agent Tasks to change this."
                  : model.keepsDesktopAvailable ? "The display may stay on. Manual Lock still works."
                  : "The Mac can lock when the display sleeps.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.caption).foregroundStyle(.supportingText).fixedSize(horizontal: false, vertical: true)
             if let error = model.desktopAvailabilityError { Text(error).font(.caption) }
         }
     }
@@ -247,7 +247,7 @@ struct PilotPanel: View {
                     }
                     let percentage = sample.batteryPercent.map { "  \($0)%" } ?? ""
                     Label(source + percentage, systemImage: sample.power == .external ? "bolt.fill" : "battery.50percent")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.supportingText)
                         .accessibilityLabel("Last power reading, \(source) \(percentage)")
                 }
             }.font(.caption).controlSize(.small)

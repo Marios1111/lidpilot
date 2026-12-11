@@ -37,6 +37,10 @@
   setter in `PilotPanel.swift`. The same source built with local Xcode 27.
   Keep the explicit setter closure used by both lock toggles. No runner,
   toolchain, isolation or test-coverage changes are needed.
+- A final contrast pass after `1d5cc86` uses the adaptive primary color at
+  82% opacity for small supporting instructions. Selected-mode and Welcome
+  samples now measure about 6:1 in light mode with no grid change. See
+  the verification record for dark readings and measurement limits.
 
 ## 2026-11-12 — Actual notarized release installed; test junk removed
 

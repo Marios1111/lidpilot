@@ -13,7 +13,7 @@ struct WelcomeView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Welcome to LidPilot").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                     Text("LidPilot starts off. Choose a mode and duration in the menu bar, then start a session.")
-                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(.supportingText).fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -26,7 +26,7 @@ struct WelcomeView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(mode.title).font(.body.weight(.semibold))
                             Text(mode.detail(keepDisplayAwake: model.keepsDesktopAvailable))
-                                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .foregroundStyle(.supportingText).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .accessibilityElement(children: .combine)
@@ -43,7 +43,7 @@ struct WelcomeView: View {
             .padding(.horizontal, 16)
 
             HStack {
-                Text("No account or analytics.").font(.caption).foregroundStyle(.secondary)
+                Text("No account or analytics.").font(.caption).foregroundStyle(.supportingText)
                 Spacer()
                 Button("Got It") {
                     model.onboardingComplete = true
