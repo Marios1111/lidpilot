@@ -310,7 +310,7 @@ struct ShortcutSettingsView: View {
                     Text(action.title).font(.subheadline)
                     Spacer(minLength: 8)
                     if recording == action {
-                        ShortcutCaptureField { keyCode, modifiers, keyLabel in
+                        ShortcutCaptureField(action: action) { keyCode, modifiers, keyLabel in
                             if shortcuts.setShortcut(for: action, keyCode: keyCode,
                                                      modifiers: modifiers, keyLabel: keyLabel) {
                                 recording = nil
@@ -319,9 +319,6 @@ struct ShortcutSettingsView: View {
                             recording = nil
                         }
                         .frame(width: 175, height: 28)
-                        .accessibilityLabel("Shortcut recorder for \(action.title)")
-                        .accessibilityValue("Press a shortcut")
-                        .accessibilityHint("Press Command with another modifier, or Control and Option, then a key. Press Escape to cancel.")
 
                         Button("Cancel") { recording = nil }
                             .accessibilityLabel("Cancel recording \(action.title) shortcut")
@@ -343,13 +340,14 @@ struct ShortcutSettingsView: View {
                 .font(.caption).foregroundStyle(.secondary)
             Text(shortcuts.status).font(.caption).foregroundStyle(.secondary)
             if let error = shortcuts.error {
-                Text(error).font(.caption).foregroundStyle(.orange).accessibilityLabel("Shortcut error: \(error)")
+                Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary).accessibilityLabel("Shortcut error: \(error)")
             }
         }
     }
 }
 
 private struct ShortcutCaptureField: NSViewRepresentable {
+    let action: ShortcutAction
     let onCapture: @MainActor (UInt16, NSEvent.ModifierFlags, String) -> Void
     let onCancel: @MainActor () -> Void
 
@@ -357,16 +355,17 @@ private struct ShortcutCaptureField: NSViewRepresentable {
         let view = ShortcutCaptureNSView()
         view.onCapture = onCapture
         view.onCancel = onCancel
-        DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(.textField)
+        view.setAccessibilityLabel("Shortcut recorder for \(action.title)")
+        view.setAccessibilityValue("Press a shortcut")
+        view.setAccessibilityHelp("Press Command with another modifier, or Control and Option, then a key. Press Escape to cancel.")
         return view
     }
 
     func updateNSView(_ view: ShortcutCaptureNSView, context: Context) {
         view.onCapture = onCapture
         view.onCancel = onCancel
-        if view.window?.firstResponder !== view {
-            DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
-        }
     }
 }
 
@@ -375,6 +374,15 @@ private struct ShortcutCaptureField: NSViewRepresentable {
     var onCancel: (@MainActor () -> Void)?
 
     override var acceptsFirstResponder: Bool { true }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            window?.makeFirstResponder(self)
+        }
+    }
 
     override func becomeFirstResponder() -> Bool {
         needsDisplay = true
@@ -387,6 +395,10 @@ private struct ShortcutCaptureField: NSViewRepresentable {
     }
 
     override func keyDown(with event: NSEvent) {
+        if event.keyCode == UInt16(kVK_Tab), event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
+            interpretKeyEvents([event])
+            return
+        }
         if event.keyCode == UInt16(kVK_Escape) {
             onCancel?()
             return

@@ -3,28 +3,85 @@ import LidPilotCore
 import LidPilotRuntime
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case general = "General", safety = "Safety", agents = "Agent Tasks", developer = "Command Line", shortcuts = "Shortcuts", helper = "Helper & Recovery", updates = "Updates", diagnostics = "Diagnostics"
+    case general = "General"
+    case safety = "Safety"
+    case agents = "Agent Tasks"
+    case developer = "Command Line"
+    case shortcuts = "Shortcuts"
+    case helper = "Helper & Recovery"
+    case updates = "Updates"
+    case diagnostics = "Diagnostics"
+
     var id: Self { self }
     var icon: String {
-        switch self { case .general: "slider.horizontal.3"; case .safety: "shield"; case .agents: "bolt.circle"; case .developer: "terminal"; case .shortcuts: "keyboard"; case .helper: "lock.shield"; case .updates: "arrow.triangle.2.circlepath"; case .diagnostics: "stethoscope" }
-    }
-    var detail: String {
         switch self {
-        case .general: "Make room for the way you work."
-        case .safety: "Your limits apply to every session and task."
-        case .agents: "Connect once. Control it from your menu bar."
-        case .developer: "Local commands. Clear task boundaries."
-        case .shortcuts: "Your most useful actions, one keystroke away."
-        case .helper: "Understand what LidPilot can confirm."
-        case .updates: "Choose one way to keep LidPilot current."
-        case .diagnostics: "A clear picture, kept on this Mac."
+        case .general: "slider.horizontal.3"
+        case .safety: "shield"
+        case .agents: "bolt.circle"
+        case .developer: "terminal"
+        case .shortcuts: "keyboard"
+        case .helper: "lock.shield"
+        case .updates: "arrow.triangle.2.circlepath"
+        case .diagnostics: "stethoscope"
+        }
+    }
+}
+
+private struct SettingsSidebar: View {
+    @Binding var section: SettingsSection
+    @FocusState private var focus: SettingsSection?
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ForEach(SettingsSection.allCases) { item in
+                let selected = item == section
+                Button {
+                    section = item
+                    focus = item
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: item.icon)
+                            .foregroundStyle(selected ? Color.accentColor : .secondary)
+                            .frame(width: 19).accessibilityHidden(true)
+                        Text(item.rawValue).fontWeight(selected ? .semibold : .regular)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10).frame(height: 32)
+                    .background(selected ? Color.accentColor.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay {
+                        if selected {
+                            RoundedRectangle(cornerRadius: 8)
+                                .strokeBorder(Color.accentColor.opacity(contrast == .increased ? 1 : 0.6))
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusable(true, interactions: .edit)
+                .focused($focus, equals: item)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 10)
+        .onMoveCommand { direction in
+            let sections = SettingsSection.allCases
+            guard let index = sections.firstIndex(of: focus ?? section) else { return }
+            let target: Int
+            switch direction {
+            case .up: target = index - 1
+            case .down: target = index + 1
+            default: return
+            }
+            guard sections.indices.contains(target) else { return }
+            section = sections[target]
+            focus = section
         }
     }
 }
 
 struct SettingsView: View {
     @Bindable var model: AppModel
-    @Environment(\.colorSchemeContrast) private var contrast
     @State private var section: SettingsSection = .general
     @State private var showingExport = false
     @State private var removingHelper = false
@@ -37,79 +94,29 @@ struct SettingsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 9) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
                     PilotMark(size: 30)
                     Text("LidPilot").font(.title3.weight(.semibold))
                 }
-                .padding(.bottom, 14)
-                ForEach(SettingsSection.allCases) { item in
-                    Button { section = item } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: item.icon)
-                                .font(.system(size: 13, weight: section == item ? .semibold : .regular))
-                                .foregroundStyle(section == item ? Color.accentColor : Color.secondary)
-                                .frame(width: 17)
-                                .accessibilityHidden(true)
-                            Text(item.rawValue)
-                                .font(.body.weight(section == item ? .medium : .regular))
-                            Spacer(minLength: 2)
-                            if section == item {
-                                Image(systemName: "chevron.right")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(Color.accentColor)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 31, alignment: .leading)
-                        .padding(.horizontal, 10)
-                        .background(section == item ? Color.accentColor.opacity(0.11) : .clear, in: RoundedRectangle(cornerRadius: 8))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 8)
-                                    .strokeBorder(section == item ? Color.accentColor.opacity(contrast == .increased ? 1 : 0.55) : .clear,
-                                                  lineWidth: contrast == .increased ? 1.5 : 1)
-                            }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(item.rawValue)
-                    .accessibilityAddTraits(section == item ? .isSelected : [])
-                }
+                .padding(.horizontal, 16).padding(.top, 16)
+                SettingsSidebar(section: $section)
                 Spacer()
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 7) {
-                        Circle().fill(model.controller.integrationsArmed && !model.controller.hasSession ? Color.accentColor : model.controller.phase.color)
-                            .frame(width: 7, height: 7)
-                        Text(model.menuBarStatus).font(.caption.weight(.semibold))
-                    }
-                    Text("Launches with sessions Off")
-                        .font(.caption2).foregroundStyle(.secondary)
+                HStack(spacing: 7) {
+                    Circle().fill(model.controller.phase.color).frame(width: 7, height: 7)
+                    Text(model.menuBarStatus).font(.subheadline.weight(.medium))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 9)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 9))
+                .accessibilityElement(children: .combine)
+                .padding(.horizontal, 18).padding(.bottom, 18)
             }
-            .padding(16)
-            .frame(width: 188)
+            .frame(width: 197)
             .background(.regularMaterial)
             Divider()
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .center, spacing: 12) {
-                    Image(systemName: section.icon)
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 36, height: 36)
-                        .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 11))
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(section.rawValue).font(.title2.weight(.semibold))
-                        Text(section.detail).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 24)
-                .padding(.top, 22)
-                .padding(.bottom, 5)
+                Text(section.rawValue)
+                    .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 30).padding(.top, 23)
                 Form {
                     switch section {
                     case .general: general
@@ -121,21 +128,28 @@ struct SettingsView: View {
                     case .updates: updates
                     case .diagnostics: diagnostics
                     }
-                }.formStyle(.grouped).scrollContentBackground(.hidden)
-            }.frame(width: 520)
+                }
+                .id(section)
+                .formStyle(.grouped).scrollContentBackground(.hidden)
+            }.frame(width: 511)
         }
         .frame(height: 600)
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             if model.controller.phase == .recovery { section = .helper }
-            Task { await model.controller.refreshWhileOff() }
-            model.refreshHookSetup()
+            if section == .agents { model.refreshHookSetup() }
+        }
+        .onChange(of: section) { _, value in
+            if value == .agents { model.refreshHookSetup() }
+        }
+        .onChange(of: model.controller.phase) { _, phase in
+            if phase == .recovery { section = .helper }
         }
         .alert("Restore normal sleep policy?", isPresented: $model.showRecoveryConfirmation) {
             Button("Cancel", role: .cancel) {}
             Button("Restore Sleep Policy", role: .destructive) { Task { await model.controller.recoverAfterConfirmation() } }
         } message: {
-            Text("This changes the system-wide sleep override. Quit any other closed-lid controller first. Open the lid and save your work; the Mac may sleep afterward.")
+            Text("This changes the system-wide sleep override. Quit other closed-lid controllers, open the lid and save your work. Your Mac may sleep afterward.")
         }
         .alert("Remove the helper?", isPresented: $removingHelper) {
             Button("Cancel", role: .cancel) {}
@@ -154,7 +168,12 @@ struct SettingsView: View {
                 Text("This local report contains power status and recent LidPilot events. Review its contents before sharing.").foregroundStyle(.secondary)
                 ScrollView { Text(model.exportPreview).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                     .padding(12).background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
-                HStack { Button("Cancel") { showingExport = false }; Spacer(); Button("Save Report…") { model.exportDiagnostics(); showingExport = false }.buttonStyle(.borderedProminent) }
+                HStack {
+                    Button("Cancel") { showingExport = false }.keyboardShortcut(.cancelAction)
+                    Spacer()
+                    Button("Save Report…") { model.exportDiagnostics(); showingExport = false }
+                        .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                }
             }.padding(24).frame(width: 550, height: 430)
         }
     }
@@ -167,60 +186,76 @@ struct SettingsView: View {
 
     private var general: some View {
         Group {
-            Section("Defaults") {
-                Picker("Preferred behavior", selection: $model.selectedMode) {
+            Section("Session defaults") {
+                Picker("Preferred mode", selection: $model.selectedMode) {
                     ForEach(Mode.allCases, id: \.self) { Text($0.title).tag($0) }
                 }.disabled(model.controller.hasSession)
                 Picker("Session duration", selection: $model.duration) {
                     ForEach(DurationChoice.allCases) { Text($0.title).tag($0) }
                 }.disabled(model.controller.hasSession)
-                Text("Choosing a preference never starts a session.").font(.caption).foregroundStyle(.secondary)
+                Text("These choices apply the next time you start a session.").font(.caption).foregroundStyle(.secondary)
             }
-            Section("At your convenience") {
+            Section("Startup and notifications") {
                 Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLogin($0) }))
                 Toggle("Session & safety notifications", isOn: Binding(get: { model.notify }, set: { enabled in
                     if enabled { model.requestNotifications() } else { model.notify = false }
-                }))
-                Text("Login and updates always open LidPilot Off.").font(.caption).foregroundStyle(.secondary)
-                if let error = model.loginError { Text(error).font(.caption).foregroundStyle(.orange) }
+                })).disabled(model.requestingNotifications)
+                if model.loginStatus == .requiresApproval {
+                    Text("Allow LidPilot in System Settings → General → Login Items & Extensions to launch at login.")
+                        .font(.caption)
+                } else {
+                    Text("LidPilot opens with all sessions off.").font(.caption).foregroundStyle(.secondary)
+                }
+                if let error = model.notificationError { Text(error).font(.caption) }
+                if let error = model.loginError { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
             }
             Section("Desktop automation") {
                 Toggle("Prevent automatic lock", isOn: Binding(
                     get: { model.keepsDesktopAvailable },
                     set: { model.setKeepsDesktopAvailable($0) }))
-                    .disabled(model.controller.hasSession || model.controller.integrationsArmed || model.controller.updateBarrier || model.controller.phase == .stopping)
+                    .disabled(!model.canChangeDesktopAvailability)
                     .accessibilityHint("The same choice is available in the menu-bar popover. Manual Lock remains available.")
-                Text("During active sessions, prevent idle display sleep even with the lid closed. This targets automatic locking caused by display sleep. Follow Lid dims the built-in display when closed and restores its brightness on reopening. Manual Lock still works, and password settings stay unchanged.")
+                Text("During sessions, this keeps the display from sleeping and may prevent automatic lock. It never unlocks your Mac or changes your password settings.")
                     .font(.caption).foregroundStyle(.secondary)
-                Text("Turn off sessions and Agent Tasks before changing this option. Start while unlocked. Closed-lid behavior must be checked on your Mac.")
+                Text(model.canChangeDesktopAvailability
+                     ? "Start while unlocked. Follow Lid still dims the built-in display when closed."
+                     : "Turn off sessions and Agent Tasks to change this setting.")
                     .font(.caption).foregroundStyle(.secondary)
-                if let error = model.desktopAvailabilityError { Text(error).font(.caption).foregroundStyle(.orange) }
+                if let error = model.desktopAvailabilityError { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
             }
         }
     }
     private var safety: some View {
         Group {
             Section("Battery") {
-                Picker("Pause at", selection: $model.batteryFloor) {
+                Picker("Pause all modes at", selection: $model.batteryFloor) {
                     ForEach([10, 20, 30], id: \.self) { Text("\($0)% remaining").tag($0) }
                 }
-                Toggle("Allow closed-lid sessions on battery", isOn: $model.allowBattery)
-                Toggle("Respect Low Power Mode", isOn: $model.respectLowPower)
-                Text("Applies to Follow Lid and Keep Mac Running. By default, unplugging pauses the session.").font(.caption).foregroundStyle(.secondary)
+                Text("The battery cutoff applies to every mode, including Keep Screen On.")
+                    .font(.caption).foregroundStyle(.secondary)
             }.disabled(model.controller.hasSession)
-            Section("Thermal protection") {
+            Section("Follow Lid and Keep Mac Running") {
+                Toggle("Allow sessions on battery", isOn: $model.allowBattery)
+                Toggle("Pause in Low Power Mode on battery", isOn: $model.respectLowPower)
+                    .disabled(!model.allowBattery)
+                Text(model.allowBattery
+                     ? "These modes can run on battery until a safety limit is reached."
+                     : "Unplugging pauses these modes, even with the lid open.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }.disabled(model.controller.hasSession)
+            Section("Heat and ventilation") {
                 statusRow("Thermal protection", value: "Always on")
                 Text("Serious or critical thermal pressure ends the session. Safety pauses require an explicit restart.").font(.caption).foregroundStyle(.secondary)
             }
             Section {
-                Text("Turn Off before changing safety settings. Keep a running Mac on a ventilated surface; LidPilot cannot detect a bag or guarantee physical safety.")
+                Text("Change these settings while sessions are off. Keep your Mac on a ventilated surface, never in a bag.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
     private var developer: some View {
         Group {
-            Section("Command line") {
+            Section("Local access") {
                 Toggle("Allow local CLI control", isOn: $model.cliEnabled)
                     .disabled(model.controller.hasSession || model.controller.updateBarrier)
                 Text("Lets scripts running as your Mac user ask this app to start, stop, and report status. Every action uses the same safety checks.")
@@ -233,28 +268,36 @@ struct SettingsView: View {
                 Text("For Codex and Claude Code, use Agent Tasks. You do not need to install a shell command for that connection.")
                     .font(.caption).foregroundStyle(.secondary)
                 Button("Open Agent Tasks") { section = .agents }
-                if let error = model.controlError { Text(error).font(.caption).foregroundStyle(.orange) }
+                if let error = model.controlError { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
             }
         }
     }
     private var helper: some View {
         Group {
             Section("Closed-lid support") {
-                statusRow("Helper", value: model.helper.label)
-                Text("A small privileged helper controls one macOS sleep setting. It is only required for Follow Lid and Keep Mac Running.").font(.caption).foregroundStyle(.secondary)
+                statusRow("Helper", value: model.isPreview ? "Simulated" : model.helper.label)
+                Text("Follow Lid and Keep Mac Running use a privileged helper to change one sleep setting. Keep Screen On works without it.").font(.caption).foregroundStyle(.secondary)
                 HStack {
                     Button(model.helper.status == .requiresApproval ? "Open System Settings" : "Enable Helper") {
                         if model.helper.status == .requiresApproval { model.helper.openApproval() } else { model.approveHelper() }
                     }.disabled(!model.helper.signed || model.helper.enabled || model.controller.hasSession)
-                    Button("Refresh") { model.refreshHelper(); Task { await model.controller.refreshWhileOff() } }
+                    Button("Refresh") { model.requestObservation() }
                 }
-                if let error = model.helper.error { Text(error).font(.caption).foregroundStyle(.orange) }
+                if !model.helper.signed {
+                    Text("Use the publisher-signed app to enable the helper.").font(.caption)
+                } else if model.helper.status == .requiresApproval {
+                    Text("Allow LidPilot in Login Items & Extensions, then refresh.").font(.caption)
+                }
+                if let error = model.helper.error { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
             }
-            Section("Verified status") {
-                statusRow("Session", value: model.controller.phase.title)
-                statusRow("System sleep override", value: model.controller.helperState?.flag.rawValue ?? "unknown")
+            Section("Last observation") {
+                statusRow("Session", value: model.menuBarStatus)
+                statusRow("System sleep override", value: model.controller.helperState?.flag.rawValue.capitalized ?? "Unknown")
+                if let date = model.controller.helperState?.sample?.sampledAt.wallDate {
+                    statusRow("Helper reading", value: date.formatted(date: .abbreviated, time: .standard))
+                }
                 statusRow("Internal panel power", value: "Not measured")
-                Text(model.controller.message).font(.caption).foregroundStyle(.secondary)
+                Text(model.controller.message).font(.subheadline)
             }
             Section("Recovery") {
                 Button("Retry LidPilot Cleanup") { Task { await model.controller.stop() } }
@@ -274,7 +317,7 @@ struct SettingsView: View {
                         } catch { actionError = error.localizedDescription }
                     }
                 }.disabled(!model.helper.signed || model.controller.hasSession || model.controller.updateBarrier)
-                if let actionError { Text(actionError).font(.caption).foregroundStyle(.orange) }
+                if let actionError { Text(actionError).font(.caption.weight(.medium)).foregroundStyle(.primary) }
             }
         }
     }
@@ -306,7 +349,7 @@ struct SettingsView: View {
                 }
             }
             Section {
-                Text("In-app checks run approximately daily when enabled. No analytics or system profiling. Installation is manual and requires LidPilot Off, an open lid, and verified helper cleanup.")
+                Text("Automatic checks run about once a day when enabled. To install, open the lid and turn off sessions. LidPilot verifies helper cleanup before installing.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -314,21 +357,27 @@ struct SettingsView: View {
     private var diagnostics: some View {
         Group {
             Section("Troubleshooting") {
-                Text(model.controller.lastConfirmedOperation ?? "No operation confirmed this launch.").font(.subheadline)
-                Text(ControlStatus(controller: model.controller).nextStep).font(.caption).foregroundStyle(.secondary)
-                if let date = model.controller.observation?.sampledAt.wallDate {
-                    statusRow("Last observation", value: date.formatted(date: .omitted, time: .standard))
+                statusRow("Session", value: model.menuBarStatus)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.controller.message).font(.subheadline)
+                    Text(ControlStatus(controller: model.controller).nextStep).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Section("Local status") {
-                statusRow("Power", value: model.controller.observation?.power.rawValue ?? "unknown")
-                statusRow("Lid", value: model.controller.observation?.lid.rawValue ?? "unknown")
-                statusRow("Thermal pressure", value: model.controller.observation?.thermal.rawValue ?? "unknown")
-                statusRow("System assertion", value: model.controller.assertions.system.rawValue)
-                statusRow("Display assertion", value: model.controller.assertions.display.rawValue)
+            Section {
+                statusRow("Power", value: model.controller.observation?.power == .external ? "AC power" : model.controller.observation?.power.rawValue.capitalized ?? "Unknown")
+                statusRow("Lid", value: model.controller.observation?.lid.rawValue.capitalized ?? "Unknown")
+                statusRow("Thermal pressure", value: model.controller.observation?.thermal.rawValue.capitalized ?? "Unknown")
+                statusRow("System assertion", value: model.controller.assertions.system.rawValue.capitalized)
+                statusRow("Display assertion", value: model.controller.assertions.display.rawValue.capitalized)
+            } header: {
+                if let date = model.controller.observation?.sampledAt.wallDate {
+                    Text("Last observation at \(date.formatted(date: .omitted, time: .standard))")
+                } else {
+                    Text("Local status")
+                }
             }
             Section("Diagnostics") {
-                Text("Local events are kept for up to 7 days, below 5 MB. Reports include task state and opaque identifiers, never command arguments or agent content. Nothing is uploaded.").font(.caption).foregroundStyle(.secondary)
+                Text("Events stay on this Mac for up to 7 days (5 MB limit). Reports include task status and identifiers. They omit command arguments and agent content.").font(.caption).foregroundStyle(.secondary)
                 HStack {
                     Button("Copy Status") { model.copyStatus() }
                     Button("Preview Export…") {
@@ -337,7 +386,7 @@ struct SettingsView: View {
                     }
                     Button("Clear Events") { model.diagnostics.clear() }
                 }
-                if let error = model.diagnostics.storageError { Text(error).font(.caption).foregroundStyle(.orange) }
+                if let error = model.diagnostics.storageError { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
             }
         }
     }
