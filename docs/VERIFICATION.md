@@ -9,6 +9,12 @@ helper and both idle assertions held by the installed app. Those readings
 describe the pre-existing session. No physical transition or panel-power
 measurement was made for this revision.
 
+The [first hosted run](https://github.com/Marios1111/lidpilot/actions/runs/48900323711)
+on `477b77a` passed the package tests, then Swift 6.2.4 crashed compiling
+the lock toggle in `PilotPanel.swift`. The compatibility follow-up uses an
+explicit setter closure, matching Settings. This is the only code change
+from `f8bc8d2`. The original CI workflow and validation steps are unchanged.
+
 - Ad-hoc Debug and Release built. Deep strict verification of the local
   Release succeeded. The mock entry points were absent from the app and
   helper executables. No publisher credentials or notarization were used.

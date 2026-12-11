@@ -186,7 +186,7 @@ struct PilotPanel: View {
 
     private var desktopControl: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Toggle(isOn: Binding(get: { model.keepsDesktopAvailable }, set: model.setKeepsDesktopAvailable)) {
+            Toggle(isOn: Binding(get: { model.keepsDesktopAvailable }, set: { model.setKeepsDesktopAvailable($0) })) {
                 Label("Prevent automatic lock", systemImage: model.keepsDesktopAvailable ? "lock.open" : "lock")
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity, alignment: .leading)

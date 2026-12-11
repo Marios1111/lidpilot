@@ -32,6 +32,11 @@
   helper transition, physical display, spoken VoiceOver or release acceptance.
   The local LidPilot review gallery is outside the worktree. No captures,
   raw diagnostics or profiling logs belong in a release.
+- The first push through `477b77a` passed package tests but hosted Xcode
+  26.3 (Swift 6.2.4) crashed during IR generation for the direct Boolean
+  setter in `PilotPanel.swift`. The same source built with local Xcode 27.
+  Keep the explicit setter closure used by both lock toggles. No runner,
+  toolchain, isolation or test-coverage changes are needed.
 
 ## 2026-11-12 — Actual notarized release installed; test junk removed
 
