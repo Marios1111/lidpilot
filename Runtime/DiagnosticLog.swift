@@ -69,34 +69,29 @@ public struct DiagnosticLog: Sendable {
     }
 
     private mutating func load() {
-        guard let fileURL, FileManager.default.fileExists(atPath: fileURL.path) else { return }
-
-        do {
-            let attributes = try FileManager.default.attributesOfItem(atPath: fileURL.path)
-            if let size = (attributes[.size] as? NSNumber)?.int64Value,
-               size > Int64(Self.maximumBytes) {
-                try Self.write(Data("[]".utf8), to: fileURL)
-                return
-            }
-
-            let data = try Data(contentsOf: fileURL)
-            guard data.count <= Self.maximumBytes else {
-                try Self.write(Data("[]".utf8), to: fileURL)
-                return
-            }
-
-            let saved = try JSONDecoder().decode([DiagnosticEntry].self, from: data)
-            let cleaned = Self.normalized(saved, now: now())
-            entries = cleaned
-            if cleaned != saved { persist() }
-        } catch {
-            entries.removeAll(keepingCapacity: false)
-            do {
-                try Self.write(Data("[]".utf8), to: fileURL)
-            } catch {
-                storageError = Self.storageFailure
-            }
+        guard let fileURL else { return }
+        let fd = open(fileURL.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else {
+            if errno != ENOENT { storageError = Self.storageFailure }
+            return
         }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_uid == getuid(), info.st_nlink == 1, info.st_size >= 0 else {
+            storageError = Self.storageFailure
+            return
+        }
+        guard info.st_size > 0, info.st_size <= Self.maximumBytes else { persist(); return }
+        // Check and bound the read on the same descriptor, including if the file grows.
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+        guard let data = try? file.read(upToCount: Int(info.st_size) + 1), data.count == info.st_size else {
+            storageError = Self.storageFailure
+            return
+        }
+        guard let saved = try? JSONDecoder().decode([DiagnosticEntry].self, from: data) else { persist(); return }
+        entries = Self.normalized(saved, now: now())
+        if entries != saved { persist() }
     }
 
     private mutating func persist() {
@@ -146,13 +141,20 @@ public struct DiagnosticLog: Sendable {
             with: "[url]",
             options: .regularExpression
         )
+        let path = #"(?:~|/(?:Users|private|var|Library|System|Applications|tmp|Volumes)/)"#
         result = result.replacingOccurrences(
-            of: #"(?i)(?:~|/(?:Users|private|var|Library|System|Applications|tmp|Volumes)/)[^\s,;\"']+"#,
+            of: #"(?i)"\#(path)[^"]*(?:"|$)|'\#(path)[^']*(?:'|$)|\#(path)[^\s,;"']+"#,
             with: "[path]",
             options: .regularExpression
         )
+        // Free-form content has no safe delimiter. Discard its entire suffix.
         result = result.replacingOccurrences(
-            of: #"(?i)\b(?:host(?:name)?|user(?:name)?|machine|connection|endpoint|payload|prompt|transcript|workload|command)\s*[:=]\s*[^\s,;]+"#,
+            of: #"(?i)\b(?:payload|prompt|transcript|workload|command)\s*[:=][\s\S]*"#,
+            with: "[redacted]",
+            options: .regularExpression
+        )
+        result = result.replacingOccurrences(
+            of: #"(?i)\b(?:host(?:name)?|user(?:name)?|machine|connection|endpoint)\s*[:=]\s*(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^\s,;]+)"#,
             with: "[redacted]",
             options: .regularExpression
         )

@@ -4,6 +4,35 @@ import Testing
 @testable import LidPilotRuntime
 
 struct DiagnosticLogTests {
+    @Test func quotedPathsAndMultiwordValuesAreFullyRedactedOnLoadAndRecord() throws {
+        let folder = try TestFolder()
+        defer { folder.remove() }
+        let now = Date(timeIntervalSince1970: 100)
+        let saved = DiagnosticEntry(date: now, state: "active",
+                                    message: #"location="/Users/demo/Private Project/result.txt" user='Example Person'"#)
+        try JSONEncoder().encode([saved]).write(to: folder.file)
+        var log = DiagnosticLog(fileURL: folder.file, now: { now })
+        #expect(log.entries.first?.message == "location=[path] [redacted]")
+        log.record(state: "off", message: "Failed prompt=\"fictional multiword content\"\nmore content")
+        #expect(log.entries.last?.message == "Failed [redacted]")
+        let stored = String(decoding: try Data(contentsOf: folder.file), as: UTF8.self)
+        #expect(!stored.contains("Project") && !stored.contains("Person") && !stored.contains("content"))
+    }
+
+    @Test func loadingDiagnosticsDoesNotFollowOrReplaceASymbolicLink() throws {
+        let folder = try TestFolder()
+        defer { folder.remove() }
+        let other = folder.url.appendingPathComponent("fixture.json")
+        let entry = DiagnosticEntry(date: Date(), state: "active", message: "fixture")
+        let original = try JSONEncoder().encode([entry])
+        try original.write(to: other)
+        try FileManager.default.createSymbolicLink(at: folder.file, withDestinationURL: other)
+        let log = DiagnosticLog(fileURL: folder.file)
+        #expect(log.entries.isEmpty && log.storageError != nil)
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: folder.file.path) == other.path)
+        #expect(try Data(contentsOf: other) == original)
+    }
+
     @Test func recordsRedactedAndBoundedMessages() {
         let now = Date(timeIntervalSince1970: 100)
         var log = DiagnosticLog(fileURL: nil, now: { now })
