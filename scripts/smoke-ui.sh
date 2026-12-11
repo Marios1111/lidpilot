@@ -26,6 +26,7 @@ if not any(b'LIDPILOT_PREVIEW_CAPTURE_DIR' in binary.read_bytes()
            for binary in (app / 'Contents/MacOS').iterdir() if binary.is_file()):
     raise SystemExit('The Debug-only mock UI harness is missing; refusing to launch.')
 output.mkdir(parents=True, exist_ok=True)
+previous = {p.name: p.stat().st_mtime_ns for p in output.glob('*.png')}
 environment = os.environ.copy()
 environment.update(LIDPILOT_UI_TESTING='1', LIDPILOT_PREVIEW_CAPTURE_DIR=str(output))
 try:
@@ -42,9 +43,18 @@ names = ['panel-off-light', 'panel-off-dark', 'panel-active', 'keep-screen-on', 
          'panel-lock-prevention-selected', 'panel-desktop-availability-dark',
          'panel-tasks-light', 'panel-tasks-dark', 'panel-agent-ready', 'panel-agent-visible-while-on', 'panel-agent-hidden',
          'settings-agents', 'settings-agents-dark', 'settings-developer', 'settings-developer-dark', 'settings-shortcuts', 'settings-updates', 'settings-diagnostics',
-         'product-off', 'product-follow-lid', 'product-keep-screen-on', 'product-keep-mac-running']
-if not all((output / (name + '.png')).is_file() for name in names):
-    raise SystemExit('Native mock smoke is missing a rendered artifact.')
+         'product-off', 'product-follow-lid', 'product-keep-screen-on', 'product-keep-mac-running',
+         'panel-active-dark', 'panel-recovery', 'panel-recovery-dark', 'panel-unverified', 'panel-unverified-dark',
+         'settings-dark', 'settings-safety', 'settings-safety-dark', 'settings-helper', 'settings-helper-dark',
+         'settings-shortcuts-dark', 'settings-updates-dark', 'settings-diagnostics-dark', 'welcome-dark']
+for name in names:
+    path = output / (name + '.png')
+    if not path.is_file() or path.stat().st_mtime_ns == previous.get(path.name):
+        raise SystemExit(f'Native mock smoke did not render a fresh {path.name}.')
+    with path.open('rb') as image:
+        if image.read(8) != b'\x89PNG\r\n\x1a\n':
+            raise SystemExit(f'Invalid preview image: {path.name}.')
+print(f'Verified {len(names)} fresh native previews.')
 print('Actual Debug app: mock activation, cleanup, rendering, and normal exit passed.')
 print('Native menu/Form rendering, interaction, VoiceOver, and hardware remain separate checks.')
 PY

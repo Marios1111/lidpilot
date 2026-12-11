@@ -39,7 +39,20 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
     init(machine: PreviewMachine) {
         engine = HelperEngine(driver: machine, sampler: machine, journal: machine, clock: machine, build: "preview")
     }
-    func send(_ request: WireRequest) async throws -> WireReply { engine.handle(request, client: id) }
+    enum Inspection { case normal, unavailable, recovery }
+    static var inspection: Inspection = .normal
+    func send(_ request: WireRequest) async throws -> WireReply {
+        if request.operation == .inspect {
+            switch Self.inspection {
+            case .normal: break
+            case .unavailable: throw RuntimeFailure.unavailable("The helper did not respond.")
+            case .recovery:
+                return WireReply(helperBuild: "preview", recoveryPending: true,
+                                 message: "Keep the lid open and retry cleanup in Helper & Recovery.")
+            }
+        }
+        return engine.handle(request, client: id)
+    }
     func disconnect() { engine.disconnected(client: id) }
 }
 /// Renders only this app's mock views to image artifacts; never captures the desktop.
@@ -80,6 +93,13 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
     model.selectedMode = .smart
     model.duration = .hour
     await model.controller.refreshWhileOff()
+    model.duration = .custom
+    for invalid in ["", "not a number", "10081"] {
+        model.customMinutesText = invalid
+        guard model.durationProblem != nil else { throw RuntimeFailure.unavailable("Invalid duration accepted.") }
+    }
+    model.customMinutesText = "90"
+    model.duration = .hour
     try render(PilotPanel(model: model), name: "panel-off-light", width: 370)
     try render(PilotPanel(model: model), name: "panel-off-dark", width: 370, scheme: .dark)
     try render(PilotPanel(model: model, showsPreviewNotice: false), name: "product-off", width: 370)
@@ -102,6 +122,7 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
         throw RuntimeFailure.unavailable("Mock session activation failed.")
     }
     try render(PilotPanel(model: model), name: "panel-active", width: 370)
+    try render(PilotPanel(model: model), name: "panel-active-dark", width: 370, scheme: .dark)
     try render(PilotPanel(model: model, showsPreviewNotice: false), name: "product-follow-lid", width: 370)
     await model.controller.stop()
     guard model.controller.phase == .off, model.controller.assertions == .off else {
@@ -170,14 +191,46 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
     try render(PilotPanel(model: model), name: "panel-desktop-availability-dark", width: 370, scheme: .dark)
     await model.controller.stop()
     model.setKeepsDesktopAvailable(false)
-    try render(SettingsView(model: model), name: "settings", width: 709)
-    for section in [SettingsSection.agents, .developer, .shortcuts, .updates, .diagnostics] {
-        try render(SettingsView(model: model, initialSection: section), name: "settings-" + String(describing: section), width: 709)
+    for section in SettingsSection.allCases {
+        let name = section == .general ? "settings" : "settings-" + String(describing: section)
+        try render(SettingsView(model: model, initialSection: section), name: name, width: 709)
+        try render(SettingsView(model: model, initialSection: section), name: name + "-dark", width: 709, scheme: .dark)
     }
-    try render(SettingsView(model: model, initialSection: .developer), name: "settings-developer-dark", width: 709, scheme: .dark)
-    try render(SettingsView(model: model, initialSection: .agents), name: "settings-agents-dark", width: 709, scheme: .dark)
     model.cliEnabled = false
+    guard !model.canEnableAgentTasks, model.agentTaskHint.contains("Command Line") else {
+        throw RuntimeFailure.unavailable("An installed hook with local control off must point to Command Line.")
+    }
     try render(WelcomeView(model: model), name: "welcome", width: 520)
+    try render(WelcomeView(model: model), name: "welcome-dark", width: 520, scheme: .dark)
+    for (state, name) in [(PreviewTransport.Inspection.unavailable, "unverified"), (.recovery, "recovery")] {
+        PreviewTransport.inspection = state
+        await model.controller.refreshWhileOff()
+        guard model.controller.phase == (state == .unavailable ? .unverified : .recovery) else {
+            throw RuntimeFailure.unavailable("Could not stage helper failure.")
+        }
+        try render(PilotPanel(model: model), name: "panel-" + name, width: 370)
+        try render(PilotPanel(model: model), name: "panel-" + name + "-dark", width: 370, scheme: .dark)
+    }
+    PreviewTransport.inspection = .normal
+    await model.controller.refreshWhileOff()
+    guard model.controller.phase == .off, model.controller.assertions == .off else {
+        throw RuntimeFailure.unavailable("Mock helper recovery failed.")
+    }
+    model.cliEnabled = true
+    model.armTasks(true)
+    guard model.controller.integrationsArmed, !model.controller.hasSession else {
+        throw RuntimeFailure.unavailable("Could not stage waiting Agent Tasks.")
+    }
+    model.stopForSystemEvent("Simulated sleep while waiting.")
+    for _ in 0..<200 where model.controller.phase != .paused { try await Task.sleep(for: .milliseconds(5)) }
+    guard !model.controller.integrationsArmed, model.controller.phase == .paused else {
+        throw RuntimeFailure.unavailable("Waiting Agent Tasks stayed armed across sleep.")
+    }
+    model.cliEnabled = false
+    await model.controller.stop()
+    guard model.controller.phase == .off, model.controller.assertions == .off else {
+        throw RuntimeFailure.unavailable("Could not stop the simulated session.")
+    }
     FileHandle.standardOutput.write(Data("Native mock views rendered; session ended Off.\n".utf8))
 }
 #endif
