@@ -65,7 +65,8 @@ extension AppModel: UpdateCoordinatorModel {
 #endif
     private(set) var configured = false
     private(set) var status = "Updates will be available in publisher-signed releases."
-    private(set) var canCheck = false
+    private var checkAvailable = false
+    var canCheck: Bool { checkAvailable && !isBusy }
     @ObservationIgnored private var capabilityObservation: NSKeyValueObservation?
 
     var isBusy: Bool { preparing || prepared || installationCommitted || cycleCleanupScheduled }
@@ -187,18 +188,18 @@ extension AppModel: UpdateCoordinatorModel {
 
     private func refreshCheckAvailability(preserveSparkleStatus: Bool = false) {
         guard let model else {
-            canCheck = false
+            checkAvailable = false
             return
         }
         switch model.updateMethod {
         case .sparkle:
-            canCheck = configured && updaterCanCheck
+            checkAvailable = configured && updaterCanCheck
             if configured && !preserveSparkleStatus { status = "Signed updates. Manual installation." }
         case .homebrew:
-            canCheck = false
+            checkAvailable = false
             status = Self.ownershipStatus(.homebrew)
         case .manual:
-            canCheck = false
+            checkAvailable = false
             status = Self.ownershipStatus(.manual)
         }
     }
@@ -267,7 +268,7 @@ extension AppModel: UpdateCoordinatorModel {
             refreshCheckAvailability()
             return
         }
-        guard configured, !preparing, !installationCommitted, updaterCanCheck else { return }
+        guard configured, !isBusy, updaterCanCheck else { return }
         // Sparkle can show a synchronous error alert after shouldProceed rejects an update.
         // Its modal loop can delay our assertion renewal task until the alert is dismissed.
         guard !model.controller.hasSession else {
@@ -277,9 +278,19 @@ extension AppModel: UpdateCoordinatorModel {
         preparing = true
         Task { @MainActor in
             defer { preparing = false }
+            if model.controller.updateBarrier {
+                // Only an interrupted installation from this build may be retried.
+                guard defaults.string(forKey: "updatePendingBuild") == build else { return }
+                model.controller.endUpdate()
+            }
             do {
-                if model.controller.updateBarrier { model.controller.endUpdate() }
                 try await model.controller.beginUpdate()
+            } catch {
+                // A competing Start may have won admission. There is no update to unwind.
+                status = error.localizedDescription
+                return
+            }
+            do {
                 model.refreshHelper()
                 let helper = model.updateHelper
                 restoreHelper = restoreHelper || helper.enabled || defaults.bool(forKey: "updateRestoreHelper")
@@ -369,7 +380,7 @@ extension AppModel: UpdateCoordinatorModel {
     }
 
     private func finishUpdateCycle(error: (any Error)?) {
-        guard prepared || preparing else { return }
+        guard prepared else { return }
         // A staged install can survive dismissing the dialog and install on quit. Keep its barrier.
         guard !installationCommitted, !cycleCleanupScheduled else { return }
         cycleCleanupScheduled = true

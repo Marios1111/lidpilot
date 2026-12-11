@@ -6,6 +6,57 @@ import LidPilotCore
 import LidPilotRuntime
 
 @MainActor final class UpdateCoordinatorTests: XCTestCase {
+    func testSecondCheckCannotTearDownPreparedUpdate() async throws {
+        let fixture = try makeFixture(build: "100", helperStatus: .enabled)
+        defer { fixture.cleanupDefaults() }
+        fixture.coordinator.check()
+        let ready = await waitUntil { fixture.updater.checkCount == 1 }
+        XCTAssertTrue(ready)
+        fixture.coordinator.check()
+        XCTAssertFalse(fixture.coordinator.canCheck)
+        XCTAssertEqual(fixture.helper.unregisterCount, 1)
+        XCTAssertEqual(fixture.updater.checkCount, 1)
+        XCTAssertEqual(fixture.model.offEventCount, 0)
+        XCTAssertTrue(fixture.model.controller.updateBarrier)
+        fixture.coordinator.finishUpdateCycleForTesting(error: nil)
+        await fixture.coordinator.waitForUpdateCycleCleanupForTesting()
+        XCTAssertEqual(fixture.helper.registerCount, 1)
+        XCTAssertTrue(fixture.coordinator.canCheck)
+    }
+
+    func testEarlierCycleFinishingDuringPreparationCannotReleaseBarrier() async throws {
+        let fixture = try makeFixture(build: "100", helperStatus: .enabled)
+        defer { fixture.cleanupDefaults() }
+        fixture.helper.afterUnregister = { [weak coordinator = fixture.coordinator] in
+            coordinator?.finishUpdateCycleForTesting(error: nil)
+        }
+        fixture.coordinator.check()
+        let ready = await waitUntil { fixture.updater.checkCount == 1 }
+        XCTAssertTrue(ready)
+        await fixture.coordinator.waitForUpdateCycleCleanupForTesting()
+        XCTAssertTrue(fixture.model.controller.updateBarrier)
+        XCTAssertEqual(fixture.helper.registerCount, 0)
+        fixture.coordinator.finishUpdateCycleForTesting(error: nil)
+        await fixture.coordinator.waitForUpdateCycleCleanupForTesting()
+        XCTAssertEqual(fixture.helper.registerCount, 1)
+    }
+
+    func testUpdateLosingAdmissionToStartCannotClearSession() async throws {
+        let fixture = try makeFixture(build: "100")
+        defer { fixture.cleanupDefaults() }
+        let controller = fixture.model.controller
+        fixture.coordinator.check()
+        await controller.start(mode: .display, duration: .seconds(300), policy: SafetyPolicy())
+        let settled = await waitUntil { !fixture.coordinator.isBusy }
+        XCTAssertTrue(settled)
+        XCTAssertEqual(fixture.model.offEventCount, 0)
+        XCTAssertEqual(fixture.updater.checkCount, 0)
+        XCTAssertEqual(fixture.helper.unregisterCount, 0)
+        XCTAssertEqual(controller.phase, .active)
+        XCTAssertEqual(controller.assertions.display, .on)
+        await controller.stop()
+    }
+
     func testShortcutsHaveNoDefaultsAndPreserveAssignmentsOnConflicts() throws {
         let suite = "com.lidpilot.ShortcutTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

@@ -1,5 +1,20 @@
 # LidPilot continuity
 
+## 2026-12-12 — Session, helper and native interface review
+
+- Baseline `dev` at `e9af9b0`: ad-hoc Debug/Release, 122 Runtime,
+  34 Core, 16 hostless app tests, profiling fixtures and static checks passed.
+  Xcode paused on Keychain lookup for the public Sparkle binary. Resolving once
+  with `xcodebuild -resolvePackageDependencies -packageAuthorizationProvider netrc`
+  and the same temporary SourcePackages path unblocked the normal scripts.
+- Keep the installed build 21 and its live session untouched. Read-only baseline
+  showed AC, lid closed, SleepDisabled 1 and both LidPilot assertions. No release,
+  installation, helper registration or real power changes authorized. Preserve
+  the unrelated local .gitignore change.
+- Two new hostless fixtures reproduced duplicate helper unregistration and
+  a spurious Off event when a Start won update admission. Only a prepared
+  check may unwind its helper state. A same-build interrupted check can retry.
+
 ## 2026-11-12 — Actual notarized release installed; test junk removed
 
 - User explicitly requested replacing the test candidate with the published
