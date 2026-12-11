@@ -123,6 +123,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         try? controller.setKeepsDesktopAvailable(defaults.bool(forKey: "keepsDesktopAvailable"))
         controller.onOwnershipChange = { [weak self] owned in self?.defaults.set(owned, forKey: "cleanupPending") }
         controller.onEvent = { [weak self] phase, message in self?.sessionChanged(phase, message) }
+        controller.onRequestsChange = { [weak self] in self?.scheduleHeartbeat() }
         controller.onWorkloadCompletion = { [weak self] message in self?.notifyWorkload(message) }
         observer?.onChange = { [weak self] in
             guard let self else { return }

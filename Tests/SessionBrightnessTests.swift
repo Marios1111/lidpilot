@@ -6,7 +6,9 @@ import LidPilotCore
     var dimmed = false
     var failDim = false
     var failRestore = false
+    var requests: [Bool] = []
     func setDimmed(_ value: Bool) throws {
+        requests.append(value)
         if value ? failDim : failRestore {
             throw RuntimeFailure.unavailable("Brightness could not be verified.")
         }
@@ -59,6 +61,59 @@ import LidPilotCore
         transport.gate?.resume(); transport.gate = nil
         await reconcile.value
         await controller.stop()
+    }
+
+    @Test func stableOpenHeartbeatPreparesBrightnessOnceAndChecksForLidChangesAfterRenewal() async {
+        let (controller, platform, power, transport, brightness) = setup()
+        await controller.start(mode: .smart, duration: .seconds(120), policy: SafetyPolicy())
+        brightness.requests.removeAll()
+        await controller.reconcile()
+        #expect(brightness.requests == [false])
+        transport.delayRenew = true
+        let reconcile = Task { await controller.reconcile() }
+        while transport.gate == nil { await Task.yield() }
+        platform.lid = .closed
+        transport.gate?.resume(); transport.gate = nil
+        await reconcile.value
+        #expect(brightness.dimmed && power.state.display == .off)
+    }
+
+    @Test func reopeningDuringADelayedRenewalRestoresImmediatelyWithoutConcurrentHelperWork() async {
+        let (controller, platform, power, transport, brightness) = setup()
+        await controller.start(mode: .smart, duration: .seconds(120), policy: SafetyPolicy())
+        platform.lid = .closed
+        transport.delayRenew = true
+        let renewal = Task { await controller.reconcile() }
+        while transport.gate == nil { await Task.yield() }
+        #expect(brightness.dimmed && power.state.display == .off)
+        platform.lid = .open
+        await controller.reconcile()
+        #expect(!brightness.dimmed && power.state.display == .off)
+        transport.gate?.resume(); transport.gate = nil
+        await renewal.value
+        #expect(!brightness.dimmed && power.state.display == .on)
+        #expect(transport.requests.map(\.operation) == [.acquire, .renew])
+    }
+
+    @Test func failedInspectionCannotDowngradeUnresolvedBrightnessRecovery() async {
+        let (controller, platform, power, transport, brightness) = setup()
+        await controller.start(mode: .smart, duration: .seconds(120), policy: SafetyPolicy())
+        platform.lid = .closed
+        await controller.reconcile()
+        brightness.failRestore = true
+        await controller.stop()
+        #expect(controller.phase == .recovery && !controller.canStart)
+        transport.failInspect = true
+        await controller.refreshWhileOff()
+        #expect(controller.phase == .recovery && !controller.canStart && brightness.dimmed)
+        #expect(power.state == .off && platform.flag == .off)
+        transport.failInspect = false
+        await controller.refreshWhileOff()
+        #expect(controller.phase == .recovery && !controller.canStart)
+        brightness.failRestore = false
+        platform.lid = .open
+        await controller.recoverAfterConfirmation()
+        #expect(controller.phase == .off && controller.deadline == nil && !brightness.dimmed)
     }
 
     @Test(arguments: [Mode.display, .closed])

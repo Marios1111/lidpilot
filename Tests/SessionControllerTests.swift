@@ -32,6 +32,8 @@ import LidPilotCore
     var gate: CheckedContinuation<Void, Never>?
     var delayAcquire = false
     var delayRenew = false
+    var delayRelease = false
+    var releaseFlag: FlagState?
     var delayNextInspect = false
     var replacementDelay: Duration?
     var failInspect = false
@@ -49,15 +51,28 @@ import LidPilotCore
             await withCheckedContinuation { gate = $0 }
         }
         if failInspect, request.operation == .inspect { throw RuntimeFailure.unavailable("status unavailable") }
-        if (delayAcquire && request.operation == .acquire) || (delayRenew && request.operation == .renew) {
+        if (delayAcquire && request.operation == .acquire) || (delayRenew && request.operation == .renew)
+            || (delayRelease && request.operation == .release) {
             await withCheckedContinuation { gate = $0 }
         }
         if request.operation == .replace, let replacementDelay {
             try await Task.sleep(for: replacementDelay)
         }
-        return engine.handle(request, client: client)
+        var reply = engine.handle(request, client: client)
+        if request.operation == .release, let releaseFlag { reply.flag = releaseFlag }
+        return reply
     }
     func disconnect() { engine.disconnected(client: client) }
+}
+
+private final class CountingSampler: PowerSampling, @unchecked Sendable {
+    let platform: TestPlatform
+    var count = 0
+    init(_ platform: TestPlatform) { self.platform = platform }
+    func sample(flag: FlagState) -> PowerSnapshot {
+        count += 1
+        return platform.sample(flag: flag)
+    }
 }
 
 @MainActor struct SessionControllerTests {
@@ -76,6 +91,17 @@ import LidPilotCore
         #expect(transport.requests.isEmpty)
         await controller.stop()
         #expect(controller.phase == .off && power.state == .off)
+    }
+
+    @Test(arguments: [FlagState.on, .unknown])
+    func stopAndSleepRequiresAnOffReadbackEvenWhenReleaseReportsSuccess(flag: FlagState) async {
+        let (controller, _, power, transport) = setup()
+        await controller.start(mode: .smart, duration: .seconds(120), policy: SafetyPolicy())
+        #expect(controller.phase == .active)
+        transport.releaseFlag = flag
+        await controller.stopAndSleep()
+        #expect(controller.phase == .recovery)
+        #expect(power.sleepRequests == 0)
     }
 
     @Test(arguments: [Mode.smart, Mode.closed])
@@ -149,6 +175,85 @@ import LidPilotCore
         await controller.start(mode: .display, duration: .seconds(60), policy: SafetyPolicy())
         #expect(controller.phase == .active && controller.effectiveMode == .display)
         #expect(transport.requests.allSatisfy { $0.operation == .inspect })
+    }
+
+    @Test func failedInspectionDoesNotPresentAPreviousHealthyReplyAsCurrent() async {
+        let (controller, _, _, transport) = setup()
+        await controller.refreshWhileOff()
+        #expect(controller.helperState?.success == true)
+        transport.failInspect = true
+        await controller.refreshWhileOff()
+        #expect(controller.phase == .unverified && controller.helperState == nil)
+        #expect(controller.observation?.sleepDisabled == .unknown)
+        transport.failInspect = false
+        await controller.refreshWhileOff()
+        controller.helperAvailable = false
+        await controller.refreshWhileOff()
+        #expect(controller.helperState == nil && controller.observation?.sleepDisabled == .unknown)
+    }
+
+    @Test func inspectionPublishesRecoveryOnceAndDoesNotRepeatOwnershipWrites() async throws {
+        let (controller, platform, _, transport) = setup()
+        var changes: [SessionPhase] = []
+        var ownership: [Bool] = []
+        controller.onEvent = { phase, _ in changes.append(phase) }
+        controller.onOwnershipChange = { ownership.append($0) }
+        let acquire = try platform.acquire()
+        #expect(transport.engine.handle(acquire, client: transport.client).success)
+        await controller.refreshWhileOff()
+        await controller.refreshWhileOff()
+        #expect(changes == [.recovery] && ownership == [true])
+        transport.disconnect()
+        await controller.refreshWhileOff()
+        #expect(changes == [.recovery, .off] && ownership == [true, false])
+    }
+
+    @Test func originalDeadlineSurvivesAChangeToImmutableHelperPolicy() async {
+        let (controller, platform, _, transport) = setup()
+        await controller.start(mode: .smart, duration: .seconds(300), policy: SafetyPolicy())
+        let original = controller.deadline
+        platform.time += 5
+        let changed = SafetyPolicy(batteryFloor: 30)
+        await controller.start(mode: .smart, duration: .indefinite, policy: changed)
+        await controller.reconcile()
+        #expect(transport.requests.map(\.operation) == [.acquire, .replace, .renew])
+        #expect(transport.requests.last?.policy == changed)
+        #expect(controller.phase == .active && controller.deadline == original)
+    }
+
+    @Test func supersededActivationFailureCannotPublishAfterNewerStop() async {
+        let (controller, platform, power, transport) = setup()
+        platform.failEnable = true
+        transport.delayRelease = true
+        var changes: [SessionPhase] = []
+        controller.onEvent = { phase, _ in changes.append(phase) }
+        let start = Task { await controller.start(mode: .smart, duration: .seconds(60), policy: SafetyPolicy()) }
+        while transport.gate == nil { await Task.yield() }
+        let generation = controller.generation
+        let stop = Task { await controller.stop(reason: "Explicit stop.") }
+        while controller.generation == generation { await Task.yield() }
+        transport.delayRelease = false
+        transport.gate?.resume(); transport.gate = nil
+        await start.value; await stop.value
+        #expect(!changes.contains(.paused) && !changes.contains(.recovery))
+        #expect(controller.phase == .off && controller.message == "Explicit stop.")
+        #expect(controller.deadline == nil && platform.flag == .off && power.state == .off)
+    }
+
+    @Test(arguments: [Mode.display, .smart, .closed])
+    func steadyHeartbeatSamplesAroundHelperWorkAndAppliesAssertionsOnce(mode: Mode) async {
+        let platform = TestPlatform(), power = TestAssertions(), transport = TestTransport(platform)
+        let sampler = CountingSampler(platform)
+        let controller = SessionController(clock: platform, sampler: sampler, power: power, helper: transport)
+        controller.helperAvailable = true
+        await controller.start(mode: mode, duration: .seconds(300), policy: SafetyPolicy())
+        platform.lid = .closed
+        await controller.reconcile()
+        sampler.count = 0
+        power.appliedDisplayStates.removeAll()
+        await controller.reconcile()
+        #expect(controller.phase == .active && sampler.count == (mode.needsHelper ? 2 : 1))
+        #expect(power.appliedDisplayStates == [mode == .display])
     }
 
     @Test func overlappingOffRefreshesShareOneInspectionAndAllowLaterRefresh() async {
@@ -325,6 +430,37 @@ import LidPilotCore
         transport.gate?.resume(); transport.gate = nil
         await renewal.value; await stop.value
         #expect(controller.phase == .off && platform.flag == .off && power.state == .off)
+    }
+
+    @Test func thermalEventDuringRenewalWinsEvenIfPressureClearsBeforeReply() async {
+        let (controller, platform, power, transport) = setup()
+        await controller.start(mode: .smart, duration: .seconds(600), policy: SafetyPolicy())
+        transport.delayRenew = true
+        let renewal = Task { await controller.reconcile() }
+        while transport.gate == nil { await Task.yield() }
+        platform.thermal = .serious
+        let interruption = Task { await controller.reconcile() }
+        while controller.phase == .active { await Task.yield() }
+        platform.thermal = .nominal
+        transport.gate?.resume(); transport.gate = nil
+        await renewal.value; await interruption.value
+        #expect(controller.phase == .paused && controller.message == SessionController.explanation(.thermal))
+        #expect(platform.flag == .off && power.state == .off)
+        #expect(transport.requests.map(\.operation) == [.acquire, .renew, .release])
+    }
+
+    @Test func lostHelperStopsRenewingAndRetainsUnverifiedOwnershipUntilCleanup() async {
+        let (controller, platform, power, transport) = setup()
+        await controller.start(mode: .closed, duration: .seconds(600), policy: SafetyPolicy())
+        controller.helperAvailable = false
+        await controller.reconcile()
+        #expect(controller.phase == .recovery && !controller.canStart && power.state == .off)
+        #expect(controller.helperState == nil && controller.observation?.sleepDisabled == .unknown)
+        #expect(transport.requests.map(\.operation) == [.acquire])
+        controller.helperAvailable = true
+        await controller.stop()
+        #expect(controller.phase == .off && platform.flag == .off)
+        #expect(transport.requests.map(\.operation) == [.acquire, .release])
     }
 
     @Test func invalidModeSwitchPreservesRunningSession() async {

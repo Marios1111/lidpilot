@@ -8,18 +8,27 @@ public enum SessionPhase: String, Codable, Sendable {
 
 @MainActor @Observable public final class SessionController {
     public private(set) var phase: SessionPhase = .off
-    public private(set) var requestedMode: Mode?
+    public var requestedMode: Mode? { request?.mode }
     public private(set) var effectiveMode: Mode?
     public private(set) var deadline: SessionDeadline?
     public private(set) var observation: PowerSnapshot?
     public private(set) var assertions = AssertionState.off
     public private(set) var helperState: WireReply?
-    public private(set) var message = "Normal macOS behavior."
+    public nonisolated static let controlsOffMessage = "LidPilot’s controls are off."
+    public private(set) var message = SessionController.controlsOffMessage
     public private(set) var generation: UInt64 = 1
     public private(set) var updateBarrier = false
-    public var helperAvailable = false
+    public var helperAvailable = false {
+        didSet {
+            // A stale successful reply is not a current observation. The ownership
+            // hint survives independently until release or recovery is verified.
+            if oldValue && !helperAvailable { helperState = nil }
+        }
+    }
     public private(set) var keepsDesktopAvailable = false
     public var onEvent: ((SessionPhase, String) -> Void)?
+    /// A shorter overlapping request can move the heartbeat without a new phase or log entry.
+    public var onRequestsChange: (() -> Void)?
     public var onOwnershipChange: ((Bool) -> Void)?
 
     public private(set) var manualMode: Mode?
@@ -28,9 +37,7 @@ public enum SessionPhase: String, Codable, Sendable {
     public private(set) var integrationsArmed = false
     public var onWorkloadCompletion: ((String) -> Void)?
     public private(set) var lastConfirmedOperation: String?
-    private var helperDeadline: SessionDeadline?
-    private var helperMode: Mode?
-    private var helperGeneration: UInt64 = 0
+    private var request: RequestPlan?
     private var notifiedWorkloads: [String: UInt64] = [:]
 
     private let clock: any RuntimeClock
@@ -39,9 +46,7 @@ public enum SessionPhase: String, Codable, Sendable {
     private let helper: any HelperTransport
     private let brightness: (any DisplayBrightnessControlling)?
     private var sessionID = UUID()
-    private var helperSessionID: UUID?
     private var helperMayOwn = false
-    private var policy = SafetyPolicy()
     private var operation: Task<Void, Never>?
     private var reconciling = false
     private var refreshingWhileOff = false
@@ -68,7 +73,8 @@ public enum SessionPhase: String, Codable, Sendable {
         return workloads.records.filter { ids.contains($0.id) }
     }
     public var nextCheckDelay: Double {
-        max(0.1, min(15, currentHolds().compactMap { $0.deadline.remaining(at: clock.now()) }.min() ?? 15))
+        let now = clock.now()
+        return max(0.1, min(15, currentHolds(at: now).compactMap { $0.deadline.remaining(at: now) }.min() ?? 15))
     }
     public var canStart: Bool { !updateBarrier && phase != .recovery && phase != .stopping }
     public var hasSession: Bool { requestedMode != nil || phase == .starting || phase == .active }
@@ -93,24 +99,31 @@ public enum SessionPhase: String, Codable, Sendable {
         // admission slot while an acquire or release is being sent.
         await enqueue { [self] in
             guard generation == token, !hasSession, phase != .stopping, !updateBarrier else { return }
-            observation = sampler.sample(flag: helperState?.flag ?? .unknown)
+            observation = sampler.sample(flag: .unknown)
             guard helperAvailable else { return }
             do {
                 let response = try await helper.send(WireRequest(operation: .inspect, sessionID: sessionID, generation: token))
                 guard generation == token, !hasSession, phase != .stopping, !updateBarrier else { return }
-                helperState = response
-                observation = response.sample ?? observation
+                guard helperAvailable || response.ownsOverride || response.recoveryPending else { return }
+                if helperAvailable {
+                    helperState = response
+                    observation = response.sample ?? observation
+                }
                 guard response.success || response.ownsOverride || response.recoveryPending else {
                     throw RuntimeFailure.unavailable(response.message)
                 }
+                let wasOwned = helperMayOwn
                 helperMayOwn = response.ownsOverride || response.recoveryPending
-                if helperMayOwn { phase = .recovery; message = response.message }
+                if helperMayOwn { publish(.recovery, response.message) }
                 else if phase == .recovery || phase == .unverified, cleanupVerified, assertions == .off {
-                    publish(.off, "LidPilot's controls are off.")
+                    deadline = nil
+                    publish(.off, Self.controlsOffMessage)
                 }
-                onOwnershipChange?(helperMayOwn)
+                if wasOwned != helperMayOwn { onOwnershipChange?(helperMayOwn) }
             } catch {
                 guard generation == token, !hasSession, phase != .stopping, !updateBarrier else { return }
+                helperState = nil
+                guard cleanupVerified, assertions == .off else { return }
                 if helperMayOwn { publish(.recovery, error.localizedDescription) }
                 else { publish(.unverified, "Helper status is unverified: \(error.localizedDescription) Keep Screen On remains available.") }
             }
@@ -127,8 +140,7 @@ public enum SessionPhase: String, Codable, Sendable {
             try preflight(mode: mode, policy: policy, requireOpenLid: mode.needsHelper)
             manualDeadline = end
             manualMode = mode
-            self.policy = policy
-            await applyRequests()
+            await applyRequests(policy: policy)
         } catch {
             if hasSession { message = error.localizedDescription }
             else { publish(.paused, error.localizedDescription) }
@@ -146,7 +158,7 @@ public enum SessionPhase: String, Codable, Sendable {
         integrationsArmed = false
         workloads.removeAgentRequests()
         notifiedWorkloads.removeAll()
-        await applyRequests()
+        if let request { await applyRequests(policy: request.policy) }
     }
 
     public func handleWorkload(_ event: WorkloadEvent, mode: Mode, policy: SafetyPolicy,
@@ -171,10 +183,8 @@ public enum SessionPhase: String, Codable, Sendable {
             }
             return
         }
-        self.policy = policy
         workloads = candidate
-        await applyRequests()
-        onEvent?(phase, message)
+        await applyRequests(policy: policy)
         if event.state == .working {
             let record = workloads.records.first { $0.source == event.source && $0.sessionID == event.sessionID && $0.turnID == event.turnID && $0.taskID == event.taskID }
             guard phase == .active, let record, workloads.activeHolds(at: clock.now()).contains(where: { $0.id == record.id }) else {
@@ -197,8 +207,7 @@ public enum SessionPhase: String, Codable, Sendable {
         let deadline: SessionDeadline
     }
 
-    private func currentHolds() -> [RequestHold] {
-        let now = clock.now()
+    private func currentHolds(at now: ClockSample) -> [RequestHold] {
         var result = workloads.activeHolds(at: now).map { RequestHold(mode: $0.mode, deadline: $0.deadline) }
         if let manualMode, let manualDeadline, !manualDeadline.isExpired(at: now) {
             result.append(RequestHold(mode: manualMode, deadline: manualDeadline))
@@ -206,9 +215,32 @@ public enum SessionPhase: String, Codable, Sendable {
         return result
     }
 
-    private func latestDeadline(_ requests: [RequestHold]) -> SessionDeadline? {
-        let now = clock.now()
-        return requests.max { ($0.deadline.remaining(at: now) ?? .infinity) < ($1.deadline.remaining(at: now) ?? .infinity) }?.deadline
+    /// One clock sample determines all three capability ends. The display can
+    /// change independently of both the system deadline and the helper lease.
+    private struct RequestPlan: Equatable {
+        let mode: Mode
+        let end: SessionDeadline
+        let helperEnd: SessionDeadline?
+        let displayEnd: SessionDeadline?
+        let policy: SafetyPolicy
+
+        init?(holds: [RequestHold], policy: SafetyPolicy, at now: ClockSample) {
+            func latest(_ requests: [RequestHold]) -> SessionDeadline? {
+                requests.max {
+                    ($0.deadline.remaining(at: now) ?? .infinity) < ($1.deadline.remaining(at: now) ?? .infinity)
+                }?.deadline
+            }
+            guard let end = latest(holds) else { return nil }
+            self.end = end
+            self.policy = policy
+            helperEnd = latest(holds.filter { $0.mode.needsHelper })
+            displayEnd = latest(holds.filter { $0.mode != .closed })
+            mode = helperEnd == nil ? .display : (displayEnd == nil ? .closed : .smart)
+        }
+
+        func needsRecalculation(at now: ClockSample) -> Bool {
+            end.isExpired(at: now) || helperEnd?.isExpired(at: now) == true || displayEnd?.isExpired(at: now) == true
+        }
     }
 
     private func preflight(mode: Mode, policy: SafetyPolicy, requireOpenLid: Bool) throws {
@@ -225,20 +257,21 @@ public enum SessionPhase: String, Codable, Sendable {
 
     /// One arbiter feeds the existing assertion/lease path. A display request plus
     /// a closed-lid request has Smart's combined requirements, with independent ends.
-    private func applyRequests() async {
+    private func applyRequests(policy: SafetyPolicy, notifyChange: Bool = true) async {
         let now = clock.now()
         if manualDeadline?.isExpired(at: now) == true { manualMode = nil; manualDeadline = nil }
         workloads.expire(at: now)
-        let retainedIDs = Set(workloads.records.map(\.id))
-        notifiedWorkloads = notifiedWorkloads.filter { retainedIDs.contains($0.key) }
+        if !notifiedWorkloads.isEmpty {
+            let retainedIDs = Set(workloads.records.map(\.id))
+            notifiedWorkloads = notifiedWorkloads.filter { retainedIDs.contains($0.key) }
+        }
         for record in workloads.records where record.state == .idle && record.holdDeadline.isExpired(at: now) {
             if notifiedWorkloads[record.id] != record.sequence {
                 notifiedWorkloads[record.id] = record.sequence
                 onWorkloadCompletion?("Agent turn ended. Other requests may still be active.")
             }
         }
-        let holds = currentHolds()
-        guard let end = latestDeadline(holds) else {
+        guard let plan = RequestPlan(holds: currentHolds(at: now), policy: policy, at: now) else {
             if hasSession {
                 let reason: String
                 if workloads.records.contains(where: { $0.state == .unknown }) {
@@ -246,88 +279,118 @@ public enum SessionPhase: String, Codable, Sendable {
                 } else if workloads.records.contains(where: { $0.state == .waiting }) {
                     reason = "Waiting for input. Task protection is released."
                 } else {
-                    reason = workloads.records.isEmpty ? "Your session has ended." : "Task protection has ended."
+                    reason = workloads.records.isEmpty ? Self.explanation(.deadline) : "Task protection has ended."
                 }
                 await stopControls(reason: reason, safety: false)
             }
             return
         }
-        let needsHelper = holds.contains { $0.mode.needsHelper }
-        let needsDisplay = holds.contains { $0.mode != .closed }
-        let mode: Mode = needsHelper ? (needsDisplay ? .smart : .closed) : .display
-        let newHelperDeadline = latestDeadline(holds.filter { $0.mode.needsHelper })
-        // Renew unchanged parameters through the existing immutable lease path.
-        if phase == .active, requestedMode == mode, deadline == end,
-           helperDeadline == newHelperDeadline { return }
+        if request == plan {
+            if notifyChange {
+                onRequestsChange?()
+                await waitForActivation()
+            }
+            return
+        }
+
+        let priorExpired = deadline?.isExpired(at: now) == true
+        let priorGeneration = generation
         let token = advance()
-        deadline = end
-        requestedMode = mode
+        deadline = plan.end
+        request = plan
         publish(.starting, "Checking power state…")
+        var recalculate = false
         await enqueue { [self] in
             guard token == generation else { return }
             do {
-                try preflight(mode: mode, policy: policy, requireOpenLid: mode.needsHelper && !helperMayOwn)
-                guard !end.isExpired(at: clock.now()) else { throw RuntimeFailure.unavailable("The session has ended.") }
-                if mode.needsHelper, let newHelperDeadline {
-                    let op: WireOperation
-                    if helperMayOwn {
-                        op = .replace
-                    } else {
-                        try await cleanup(token: token)
-                        guard token == generation else { return }
+                try preflight(mode: plan.mode, policy: plan.policy,
+                              requireOpenLid: plan.mode.needsHelper && (!helperMayOwn || priorExpired))
+                guard !plan.needsRecalculation(at: clock.now()) else { recalculate = true; return }
+
+                // Preserve an existing lecture's assertions while adding or removing
+                // the helper. Full cleanup is for a fresh start or the final stop.
+                if priorExpired || (effectiveMode == nil && !helperMayOwn) {
+                    // Finish the expired session with its own generation. Acquiring
+                    // with a generation consumed by release is a replay.
+                    try await cleanup(token: priorExpired ? priorGeneration : token)
+                    guard token == generation else { return }
+                }
+                if let helperEnd = plan.helperEnd {
+                    let op: WireOperation = helperMayOwn ? .replace : .acquire
+                    if !helperMayOwn {
                         sessionID = UUID()
-                        helperSessionID = sessionID
                         helperMayOwn = true
                         onOwnershipChange?(true)
-                        op = .acquire
                     }
-                    let response = try await helper.send(WireRequest(operation: op, sessionID: helperSessionID ?? sessionID,
-                        generation: token, deadline: newHelperDeadline, policy: policy, mode: mode))
-                    helperState = response
+                    let response = try await helper.send(WireRequest(operation: op, sessionID: sessionID,
+                        generation: token, deadline: helperEnd, policy: plan.policy, mode: plan.mode))
                     guard token == generation else { return }
-                    guard response.success, response.leaseActive, response.ownsOverride, response.flag == .on, !response.recoveryPending else {
-                        throw RuntimeFailure.unavailable(response.message)
-                    }
-                    helperDeadline = newHelperDeadline
-                    helperMode = mode
-                    helperGeneration = token
-                } else {
-                    try await cleanup(token: token)
+                    try confirmLease(response)
+                } else if helperMayOwn {
+                    try brightness?.setDimmed(false)
+                    try await releaseHelper(token: token)
                 }
                 guard token == generation else { return }
-                guard !end.isExpired(at: clock.now()) else { throw RuntimeFailure.unavailable("The session has ended.") }
                 let current = sampler.sample(flag: helperState?.flag ?? .unknown)
-                if let reason = policy.evaluate(snapshot: current, mode: mode, clock: clock.now()) {
-                    throw RuntimeFailure.unavailable(Self.explanation(reason))
-                }
-                observation = current
-                assertions = try power.apply(system: true, display: displayHeld(mode, lid: current.lid),
-                    timeout: assertionTimeout(), displayTimeout: assertionTimeout(displayOnly: true))
-                try updateBrightness(mode: mode, lid: current.lid)
-                effectiveMode = mode
-                publish(.active, activeMessage(mode, lid: current.lid))
+                let now = clock.now()
+                try checkSafety(current, for: plan, at: now)
+                guard !plan.needsRecalculation(at: now) else { recalculate = true; return }
+                try applyAssertions(for: plan, lid: current.lid, at: now)
+                try updateBrightness(mode: plan.mode, lid: current.lid)
+                effectiveMode = plan.mode
+                publish(.active, activeMessage(plan.mode, lid: current.lid))
             } catch {
                 guard token == generation else { return }
                 clearRequests()
-                requestedMode = nil; effectiveMode = nil
-                do { try await cleanup(token: token); publish(.paused, error.localizedDescription) }
-                catch { publish(.recovery, error.localizedDescription) }
+                request = nil; effectiveMode = nil
+                publish(.stopping, "Releasing LidPilot's controls…")
+                do {
+                    try await cleanup(token: token)
+                    guard token == generation else { return }
+                    deadline = nil
+                    publish(.paused, error.localizedDescription)
+                } catch {
+                    if token == generation { publish(.recovery, error.localizedDescription) }
+                }
             }
         }
-        // A concurrent request can supersede this operation while its helper
-        // reply is in flight. Confirm the combined policy before acknowledging
-        // either caller; Stop and safety can still invalidate both requests.
+        // A shorter capability can expire while an unrelated lease is in flight.
+        // Recompute outside the operation queue so it cannot wait on itself.
+        if recalculate, token == generation { await applyRequests(policy: plan.policy, notifyChange: false) }
+        await waitForActivation()
+    }
+
+    private func waitForActivation() async {
+        // A concurrent request can supersede an operation while its helper reply
+        // is in flight. Confirm the combined policy before acknowledging callers.
         while phase == .starting, let pending = operation {
             await pending.value
         }
     }
 
-    private func assertionTimeout(displayOnly: Bool = false) -> Double {
-        // Each capability lasts for its last relevant request, independently.
-        // Closed requests contribute to the display lease only when the user
-        // opted into keeping the desktop available for every active request.
-        let holds = currentHolds().filter { !displayOnly || keepsDesktopAvailable || $0.mode != .closed }
-        return max(0.1, min(60, holds.map { $0.deadline.remaining(at: clock.now()) ?? 60 }.max() ?? 0.1))
+    private func confirmLease(_ response: WireReply) throws {
+        helperState = response
+        guard response.success, response.leaseActive, response.ownsOverride, response.flag == .on, !response.recoveryPending else {
+            throw RuntimeFailure.unavailable(response.message)
+        }
+    }
+
+    private func checkSafety(_ snapshot: PowerSnapshot, for plan: RequestPlan, at now: ClockSample) throws {
+        observation = snapshot
+        if let reason = plan.policy.evaluate(snapshot: snapshot, mode: plan.mode, clock: now) {
+            throw RuntimeFailure.unavailable(Self.explanation(reason))
+        }
+        if plan.mode.needsHelper, !helperAvailable {
+            throw RuntimeFailure.unavailable(Self.explanation(.helperUnavailable))
+        }
+    }
+
+    private func applyAssertions(for plan: RequestPlan, lid: LidState, at now: ClockSample) throws {
+        func timeout(_ end: SessionDeadline) -> Double { min(60, end.remaining(at: now) ?? 60) }
+        // Closed requests contribute to the display lease only when opted in.
+        let displayEnd = keepsDesktopAvailable ? plan.end : plan.displayEnd
+        assertions = try power.apply(system: true, display: displayHeld(plan.mode, lid: lid),
+                                     timeout: timeout(plan.end), displayTimeout: timeout(displayEnd ?? plan.end))
     }
 
     private func clearRequests() {
@@ -336,14 +399,14 @@ public enum SessionPhase: String, Codable, Sendable {
         integrationsArmed = false
     }
 
-    public func stop(reason: String = "Normal macOS behavior.", safety: Bool = false) async {
+    public func stop(reason: String = SessionController.controlsOffMessage, safety: Bool = false) async {
         clearRequests()
         await stopControls(reason: reason, safety: safety)
     }
 
-    private func stopControls(reason: String, safety: Bool) async {
+    @discardableResult private func stopControls(reason: String, safety: Bool) async -> UInt64 {
         let token = advance()
-        requestedMode = nil
+        request = nil
         effectiveMode = nil
         publish(.stopping, "Releasing LidPilot's controls…")
         await enqueue { [self] in
@@ -355,6 +418,7 @@ public enum SessionPhase: String, Codable, Sendable {
                 publish(safety ? .paused : .off, reason)
             } catch { if token == generation { publish(.recovery, error.localizedDescription) } }
         }
+        return token
     }
 
     public func reconcile() async {
@@ -362,68 +426,66 @@ public enum SessionPhase: String, Codable, Sendable {
         PerformanceTrace.event("reconcile", fields: ["stage": "begin", "phase": String(describing: phase), "already_reconciling": String(reconciling)])
         defer { PerformanceTrace.event("reconcile", fields: ["stage": "end", "phase": String(describing: phase)]) }
         #endif
-        guard !reconciling, phase == .active || phase == .starting else { return }
-        reconciling = true
-        defer { reconciling = false }
-        if let mode = requestedMode {
-            let sample = sampler.sample(flag: helperState?.flag ?? .unknown)
-            observation = sample
-            // Reopening must restore before any potentially delayed helper operation.
-            if sample.lid == .open {
-                do { try brightness?.setDimmed(false) }
-                catch { await stop(reason: error.localizedDescription, safety: true); return }
-            }
-            if let reason = policy.evaluate(snapshot: sample, mode: mode, clock: clock.now()) {
-                await stop(reason: Self.explanation(reason), safety: true)
-                return
-            }
-        }
-        await applyRequests()
-        guard let mode = requestedMode, let deadline, phase == .active || phase == .starting else { return }
+        guard let plan = request, phase == .active || phase == .starting else { return }
         let token = generation
+        let wasActive = phase == .active
+        let lastLid = observation?.lid
         let snapshot = sampler.sample(flag: helperState?.flag ?? .unknown)
-        observation = snapshot
-        if let reason = policy.evaluate(snapshot: snapshot, mode: mode, clock: clock.now()) {
-            await stop(reason: Self.explanation(reason), safety: true)
+        do {
+            // A delayed renewal must not swallow a safety event or leave a
+            // reopened panel dimmed. Coalesce only the helper work below.
+            if snapshot.lid == .open, !reconciling || lastLid != .open { try brightness?.setDimmed(false) }
+            let now = clock.now()
+            try checkSafety(snapshot, for: plan, at: now)
+            if wasActive, plan.mode == .smart, snapshot.lid == .closed, !plan.needsRecalculation(at: now) {
+                // Drop on the close edge immediately, without renewing twice on every closed heartbeat.
+                if !keepsDesktopAvailable, assertions.display != .off {
+                    try applyAssertions(for: plan, lid: snapshot.lid, at: now)
+                }
+                try brightness?.setDimmed(true)
+            }
+        } catch {
+            if token == generation { await stop(reason: error.localizedDescription, safety: true) }
             return
         }
-        guard phase == .active else { return }
-        // Drop a Smart display hold immediately on close, before a potentially delayed XPC reply.
-        if mode == .smart, snapshot.lid != .open, !keepsDesktopAvailable {
-            do { assertions = try power.apply(system: true, display: false, timeout: assertionTimeout()) }
-            catch { await stop(reason: error.localizedDescription, safety: true); return }
+
+        guard !reconciling else { return }
+        reconciling = true
+        defer { reconciling = false }
+        await applyRequests(policy: plan.policy, notifyChange: false)
+        // A replacement already sampled, verified and renewed the new plan.
+        guard wasActive, token == generation, phase == .active else { return }
+        if !plan.mode.needsHelper {
+            let now = clock.now()
+            guard !plan.needsRecalculation(at: now) else { await applyRequests(policy: plan.policy, notifyChange: false); return }
+            do { try applyAssertions(for: plan, lid: snapshot.lid, at: now) }
+            catch { await stop(reason: error.localizedDescription, safety: true) }
+            return
         }
-        do { try updateBrightness(mode: mode, lid: snapshot.lid) }
-        catch { await stop(reason: error.localizedDescription, safety: true); return }
+
         var reconcileError: (any Error)?
+        var recalculate = false
         await enqueue { [self] in
             guard token == generation else { return }
             do {
-                if mode.needsHelper {
-                    let response = try await helper.send(WireRequest(operation: .renew, sessionID: helperSessionID ?? sessionID, generation: helperGeneration,
-                                                                     deadline: helperDeadline, policy: policy, mode: helperMode))
-                    guard token == generation else { return }
-                    helperState = response
-                    guard response.success, response.leaseActive, response.ownsOverride, response.flag == .on, !response.recoveryPending else {
-                        throw RuntimeFailure.unavailable(response.message)
-                    }
-                }
+                let response = try await helper.send(WireRequest(operation: .renew, sessionID: sessionID,
+                    generation: token, deadline: plan.helperEnd, policy: plan.policy, mode: plan.mode))
                 guard token == generation else { return }
-                let current = sampler.sample(flag: helperState?.flag ?? .unknown)
-                guard !deadline.isExpired(at: clock.now()) else { throw RuntimeFailure.unavailable("Your session has ended.") }
-                if let reason = policy.evaluate(snapshot: current, mode: mode, clock: clock.now()) {
-                    throw RuntimeFailure.unavailable(Self.explanation(reason))
-                }
-                observation = current
-                assertions = try power.apply(system: true, display: displayHeld(mode, lid: current.lid),
-                                             timeout: assertionTimeout(), displayTimeout: assertionTimeout(displayOnly: true))
-                try updateBrightness(mode: mode, lid: current.lid)
-                message = activeMessage(mode, lid: current.lid)
+                try confirmLease(response)
+                let current = sampler.sample(flag: response.flag)
+                let lastLid = observation?.lid
+                let now = clock.now()
+                try checkSafety(current, for: plan, at: now)
+                guard !plan.needsRecalculation(at: now) else { recalculate = true; return }
+                try applyAssertions(for: plan, lid: current.lid, at: now)
+                if snapshot.lid != current.lid || lastLid != current.lid { try updateBrightness(mode: plan.mode, lid: current.lid) }
+                let text = activeMessage(plan.mode, lid: current.lid)
+                if message != text { message = text }
             } catch { reconcileError = error }
         }
-        if let reconcileError, token == generation {
-            await stop(reason: reconcileError.localizedDescription, safety: true)
-        }
+        guard token == generation else { return }
+        if let reconcileError { await stop(reason: reconcileError.localizedDescription, safety: true) }
+        else if recalculate { await applyRequests(policy: plan.policy, notifyChange: false) }
     }
 
     public func recoverAfterConfirmation() async {
@@ -432,22 +494,19 @@ public enum SessionPhase: String, Codable, Sendable {
         publish(.stopping, "Checking recovery…")
         await enqueue { [self] in
             do {
-                var releaseError: (any Error)?
-                do { try brightness?.setDimmed(false) } catch { releaseError = error }
-                do { assertions = try power.release() } catch { assertions = power.observed(); releaseError = error }
+                guard token == generation else { return }
+                let releaseError = releaseLocalControls()
                 if helperAvailable {
                     let response = try await helper.send(WireRequest(operation: .recover, sessionID: sessionID, generation: token))
                     guard token == generation else { return }
                     helperState = response
-                    guard response.success, response.flag == .off, !response.ownsOverride, !response.recoveryPending else {
-                        throw RuntimeFailure.unavailable(response.message)
-                    }
+                    try confirmRelease(response)
                     helperMayOwn = false
                     onOwnershipChange?(false)
                 }
                 if let releaseError { throw releaseError }
-                guard assertions == .off else { throw RuntimeFailure.unavailable("Assertion cleanup is unverified.") }
                 cleanupVerified = true
+                deadline = nil
                 publish(.off, "Recovery verified. Normal sleep policy and brightness restored.")
             } catch { if token == generation { publish(.recovery, error.localizedDescription) } }
         }
@@ -455,8 +514,9 @@ public enum SessionPhase: String, Codable, Sendable {
 
     public func stopAndSleep() async {
         guard !updateBarrier else { return }
-        await stop()
-        guard phase == .off, assertions == .off, !helperMayOwn else { return }
+        clearRequests()
+        let token = await stopControls(reason: Self.controlsOffMessage, safety: false)
+        guard token == generation, !updateBarrier, phase == .off, assertions == .off, !helperMayOwn else { return }
         do { try power.sleep() } catch { message = error.localizedDescription }
     }
 
@@ -488,29 +548,43 @@ public enum SessionPhase: String, Codable, Sendable {
 
     public func endUpdate(error: String? = nil) {
         updateBarrier = false
-        publish(helperMayOwn || !cleanupVerified || assertions != .off ? .recovery : .off, error ?? "Normal macOS behavior.")
+        publish(helperMayOwn || !cleanupVerified || assertions != .off ? .recovery : .off, error ?? Self.controlsOffMessage)
     }
 
-    private func cleanup(token: UInt64) async throws {
+    /// Attempt all local releases even if one fails. The helper is independent.
+    private func releaseLocalControls() -> (any Error)? {
         cleanupVerified = false
         var releaseError: (any Error)?
         do { try brightness?.setDimmed(false) } catch { releaseError = error }
         do { assertions = try power.release() } catch { assertions = power.observed(); releaseError = error }
-        if helperMayOwn {
-            guard helperAvailable else { throw RuntimeFailure.unavailable("Helper cleanup is unverified. Reconnect the helper to recover.") }
-            let response = try await helper.send(WireRequest(operation: .release, sessionID: helperSessionID ?? sessionID, generation: token))
-            helperState = response
-            guard response.success, !response.ownsOverride, !response.recoveryPending, !response.leaseActive else {
-                throw RuntimeFailure.unavailable(response.message)
-            }
-            helperMayOwn = false
-            helperSessionID = nil
-            helperDeadline = nil
-            helperMode = nil
-            onOwnershipChange?(false)
+        if let releaseError { return releaseError }
+        return assertions == .off ? nil : RuntimeFailure.unavailable("Assertion cleanup is unverified.")
+    }
+
+    private func confirmRelease(_ response: WireReply) throws {
+        guard response.success else { throw RuntimeFailure.unavailable(response.message) }
+        guard response.flag == .off, !response.ownsOverride, !response.recoveryPending, !response.leaseActive else {
+            throw RuntimeFailure.unavailable("The helper could not verify that the sleep override is off.")
         }
+    }
+
+    private func releaseHelper(token: UInt64) async throws {
+        guard helperAvailable else {
+            helperState = nil
+            throw RuntimeFailure.unavailable("Helper cleanup is unverified. Reconnect the helper to recover.")
+        }
+        let response = try await helper.send(WireRequest(operation: .release, sessionID: sessionID, generation: token))
+        if token == generation { helperState = response }
+        try confirmRelease(response)
+        if token != generation { helperState = nil }
+        helperMayOwn = false
+        onOwnershipChange?(false)
+    }
+
+    private func cleanup(token: UInt64) async throws {
+        let releaseError = releaseLocalControls()
+        if helperMayOwn { try await releaseHelper(token: token) }
         if let releaseError { throw releaseError }
-        guard assertions == .off else { throw RuntimeFailure.unavailable("Assertion cleanup is unverified.") }
         cleanupVerified = true
     }
 
@@ -526,6 +600,10 @@ public enum SessionPhase: String, Codable, Sendable {
 
     private func advance() -> UInt64 { generation += 1; return generation }
     private func publish(_ phase: SessionPhase, _ text: String) {
+        if self.phase == phase, phase == .recovery || phase == .unverified {
+            if message != text { message = text }
+            return
+        }
         self.phase = phase
         if phase == .active || phase == .off { lastConfirmedOperation = text }
         message = text

@@ -43,13 +43,87 @@ import LidPilotCore
     }
 
     @Test func expiredLectureLeavesTaskAndDropsDisplayWithoutNewOpenLidStart() async throws {
-        let (c, p, a, _) = setup()
+        let (c, p, a, t) = setup()
         await c.start(mode: .display, duration: .seconds(10), policy: SafetyPolicy())
         try await c.handleWorkload(event(p, id: "task"), mode: .closed, policy: SafetyPolicy(), options: WorkloadOptions(), explicitStart: true)
         p.time += 11; p.lid = .closed
         await c.reconcile()
         #expect(c.manualMode == nil && c.phase == .active && c.effectiveMode == .closed)
         #expect(a.state.display == .off && p.flag == .on)
+        #expect(t.requests.map(\.operation) == [.acquire, .replace])
+    }
+
+    @Test func displayLeaseTracksShorterAndLongerOverlapsWithoutChangingTheHelperEnd() async throws {
+        let (c, p, a, _) = setup()
+        await c.start(mode: .display, duration: .seconds(10), policy: SafetyPolicy())
+        try await c.handleWorkload(event(p, id: "background"), mode: .closed, policy: SafetyPolicy(),
+                                   options: WorkloadOptions(), explicitStart: true)
+        let end = c.deadline
+        #expect(a.screenTimeout == 10)
+        try await c.handleWorkload(event(p, id: "screen"), mode: .display, policy: SafetyPolicy(),
+                                   options: WorkloadOptions(staleAfter: 60), explicitStart: true)
+        #expect(a.screenTimeout == 60 && c.deadline == end)
+        p.time += 2
+        try await c.handleWorkload(event(p, id: "screen", sequence: 2, state: .finished, exit: 0),
+                                   mode: .display, policy: SafetyPolicy(), options: WorkloadOptions())
+        #expect(a.screenTimeout == 8 && a.systemTimeout == 60 && c.deadline == end)
+    }
+
+    @Test func survivingLectureKeepsAssertionsDuringDelayedHelperAcquisitionAndRelease() async throws {
+        let (c, p, a, t) = setup()
+        await c.start(mode: .display, duration: .seconds(300), policy: SafetyPolicy())
+        t.delayAcquire = true
+        let start = Task {
+            try await c.handleWorkload(event(p, id: "job"), mode: .closed, policy: SafetyPolicy(),
+                                       options: WorkloadOptions(), explicitStart: true)
+        }
+        while t.gate == nil { await Task.yield() }
+        #expect(a.state == AssertionState(system: .on, display: .on))
+        t.gate?.resume(); t.gate = nil
+        try await start.value
+        t.delayRelease = true
+        let finish = Task {
+            try await c.handleWorkload(event(p, id: "job", sequence: 2, state: .finished, exit: 0),
+                                       mode: .closed, policy: SafetyPolicy(), options: WorkloadOptions())
+        }
+        while t.gate == nil { await Task.yield() }
+        #expect(a.state == AssertionState(system: .on, display: .on))
+        t.gate?.resume(); t.gate = nil
+        try await finish.value
+        #expect(c.effectiveMode == .display && a.state.display == .on && p.flag == .off)
+    }
+
+    @Test func lectureExpiringDuringAcquisitionCannotBeReassertedByTheDelayedReply() async throws {
+        let (c, p, a, t) = setup()
+        await c.start(mode: .display, duration: .seconds(5), policy: SafetyPolicy())
+        a.appliedDisplayStates.removeAll()
+        t.delayAcquire = true
+        let job = Task {
+            try await c.handleWorkload(event(p, id: "job"), mode: .closed, policy: SafetyPolicy(),
+                                       options: WorkloadOptions(), explicitStart: true)
+        }
+        while t.gate == nil { await Task.yield() }
+        p.time += 6
+        t.gate?.resume(); t.gate = nil
+        try await job.value
+        #expect(c.phase == .active && c.manualMode == nil && c.effectiveMode == .closed)
+        #expect(a.appliedDisplayStates == [false] && p.flag == .on)
+        #expect(t.requests.map(\.operation) == [.acquire, .replace])
+    }
+
+    @Test func shorterOverlapReschedulesWithoutLoggingOrRenewingTheSamePlan() async throws {
+        let (c, p, a, _) = setup()
+        var changes: [SessionPhase] = []
+        var delays: [Double] = []
+        c.onEvent = { phase, _ in changes.append(phase) }
+        c.onRequestsChange = { [weak c] in if let c { delays.append(c.nextCheckDelay) } }
+        try await c.handleWorkload(event(p, id: "lecture"), mode: .display, policy: SafetyPolicy(),
+                                   options: WorkloadOptions(), explicitStart: true)
+        await c.start(mode: .display, duration: .seconds(5), policy: SafetyPolicy())
+        #expect(delays == [5] && changes == [.starting, .active])
+        #expect(a.appliedDisplayStates == [true])
+        await c.reconcile()
+        #expect(delays == [5] && changes == [.starting, .active])
     }
 
     @Test func stopDisarmsHooksAndLateHeartbeatCannotRestart() async throws {
@@ -73,6 +147,16 @@ import LidPilotCore
         p.time += 11
         await c.start(mode: .display, duration: .seconds(300), policy: SafetyPolicy())
         #expect(c.phase == .active && c.manualRemaining == 300)
+    }
+
+    @Test func explicitHelperRestartAfterExpiryUsesANewOpenLidAcquisition() async {
+        let (c, p, _, t) = setup()
+        await c.start(mode: .smart, duration: .seconds(10), policy: SafetyPolicy())
+        p.time += 11
+        await c.start(mode: .smart, duration: .seconds(300), policy: SafetyPolicy())
+        #expect(c.phase == .active && c.manualRemaining == 300)
+        #expect(t.requests.map(\.operation) == [.acquire, .release, .acquire])
+        #expect(t.requests.first?.sessionID != t.requests.last?.sessionID)
     }
 
     @Test func assertionCapabilitiesHaveIndependentTimeouts() async throws {
