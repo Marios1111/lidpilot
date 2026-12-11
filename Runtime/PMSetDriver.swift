@@ -65,13 +65,18 @@ public struct PMSetDriver: SleepFlagControlling, Sendable {
     }
 
     public static func parse(_ output: String) -> FlagState {
-        let values = output.split(separator: "\n").compactMap { line -> String? in
+        var result: FlagState?
+        for line in output.split(whereSeparator: \.isNewline) {
             let fields = line.split(whereSeparator: \.isWhitespace)
-            guard fields.first == "SleepDisabled", fields.count == 2 else { return nil }
-            return String(fields[1])
+            guard fields.first == "SleepDisabled" else { continue }
+            guard result == nil, fields.count == 2 else { return .unknown }
+            switch fields[1] {
+            case "0": result = .off
+            case "1": result = .on
+            default: return .unknown
+            }
         }
-        guard values.count == 1 else { return .unknown }
-        switch values[0] { case "0": return .off; case "1": return .on; default: return .unknown }
+        return result ?? .unknown
     }
 
     private func run(arguments: [String]) throws -> String {

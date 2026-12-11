@@ -11,6 +11,11 @@ public final class HelperEngine {
         let policy: SafetyPolicy
         let mode: Mode
         var expires: Double
+
+        func isExpired(at now: ClockSample) -> Bool {
+            now.bootID != deadline.bootID || !(0..<expires).contains(now.continuousSeconds) ||
+                deadline.isExpired(at: now)
+        }
     }
     private let driver: any SleepFlagControlling
     private let sampler: any PowerSampling
@@ -102,7 +107,7 @@ public final class HelperEngine {
                 owns = true
                 try restore()
             }
-            return reply(success: true)
+            return reply(success: true, requiresOff: request.operation == .release || request.operation == .recover)
         } catch {
             lastMessage = error.localizedDescription
             return reply(success: false)
@@ -114,6 +119,8 @@ public final class HelperEngine {
         PerformanceTrace.event("watchdog", fields: ["stage": "begin", "lease_active": String(lease != nil), "owns": String(owns)])
         defer { PerformanceTrace.event("watchdog", fields: ["stage": "end", "lease_active": String(lease != nil), "owns": String(owns)]) }
         #endif
+        // Bootstrap and every unresolved state still require the cross-process fence.
+        if initialized, lease == nil, !owns, !recoveryPending, journalHealthy { return }
         do {
             try driver.withMutationFence {
                 #if LIDPILOT_PROFILE
@@ -136,20 +143,24 @@ public final class HelperEngine {
             do { try restore() } catch { lastMessage = error.localizedDescription }
             return
         }
-        guard let current = lease else { return }
-        do {
-            let flag = try readObserved("watchdog")
-            let snapshot = sampler.sample(flag: flag)
-            let now = clock.now()
-            if now.continuousSeconds >= current.expires || current.deadline.isExpired(at: now) ||
-                current.policy.evaluate(snapshot: snapshot, mode: current.mode, clock: now) != nil || flag != .on {
+        guard lease != nil else { return }
+        let flag = (try? readObserved("watchdog")) ?? .unknown
+        _ = verifyLease(flag: flag, snapshot: sampler.sample(flag: flag))
+    }
+
+    /// Both the watchdog and the last independent read before a reply are safety checks.
+    private func verifyLease(flag: FlagState, snapshot: PowerSnapshot) -> Bool {
+        guard let current = lease else { return true }
+        let now = clock.now()
+        guard flag == .on, !current.isExpired(at: now),
+              current.policy.evaluate(snapshot: snapshot, mode: current.mode, clock: now) == nil else {
+            do {
                 try restore()
                 lastMessage = "Session ended by the helper safety watchdog."
-            }
-        } catch {
-            // Loss of observability is a stop condition, not permission to extend the lease.
-            do { try restore() } catch { lastMessage = error.localizedDescription }
+            } catch { lastMessage = error.localizedDescription }
+            return false
         }
+        return true
     }
 
     public func disconnected(client: UUID) {
@@ -254,7 +265,7 @@ public final class HelperEngine {
         let snapshot = sampler.sample(flag: flag)
         let now = clock.now()
         guard deadline.bootID == now.bootID, !deadline.isExpired(at: now),
-              now.continuousSeconds < current.expires else {
+              !current.isExpired(at: now) else {
             try restore()
             throw failure("The session deadline has passed.")
         }
@@ -275,9 +286,8 @@ public final class HelperEngine {
               request.policy == current.policy, request.mode == current.mode else {
             throw failure("Lease identity or immutable session parameters do not match.")
         }
-        guard lease != nil else { throw failure("The lease expired or safety requires a new session.") }
         let now = clock.now()
-        guard now.continuousSeconds < current.expires, !current.deadline.isExpired(at: now) else {
+        guard !current.isExpired(at: now) else {
             try restore()
             throw failure("The lease expired or safety requires a new session.")
         }
@@ -307,12 +317,25 @@ public final class HelperEngine {
         lastMessage = "LidPilot's sleep override is off and cleanup is verified."
     }
 
-    private func reply(success: Bool) -> WireReply {
-        let flag = (try? readObserved("reply")) ?? .unknown
+    private func reply(success: Bool, requiresOff: Bool = false) -> WireReply {
+        var flag = (try? readObserved("reply")) ?? .unknown
+        var sample = sampler.sample(flag: flag)
+        let safe = verifyLease(flag: flag, snapshot: sample)
+        if !safe {
+            // Restoration may have changed the observed flag, even if cleanup failed.
+            flag = (try? readObserved("reply")) ?? .unknown
+            sample = sampler.sample(flag: flag)
+        }
+        let cleanupConfirmed = !requiresOff || flag == .off
+        if !cleanupConfirmed {
+            // Verified cleanup relinquished ownership. Never clear a newly observed override.
+            lastMessage = "Normal sleep policy could not be verified."
+        }
+        let confirmed = success && safe && cleanupConfirmed && flag != .unknown
         return WireReply(helperBuild: build, flag: flag, ownsOverride: owns, recoveryPending: recoveryPending,
                          leaseActive: lease != nil, message: lastMessage,
-                         success: success && flag != .unknown, sample: sampler.sample(flag: flag),
-                         failureCode: success && flag != .unknown ? nil : (recoveryPending ? .recoveryRequired : .operationFailed),
+                         success: confirmed, sample: sample,
+                         failureCode: confirmed ? nil : (recoveryPending ? .recoveryRequired : .operationFailed),
                          health: HelperHealth(journalHealthy: journalHealthy, powerStateReadable: flag != .unknown,
                                               watchdogAvailable: true))
     }

@@ -8,6 +8,8 @@ final class TestPlatform: RuntimeClock, PowerSampling, SleepFlagControlling, Rec
     var clockCallCount = 0
     var advanceTimeOnClockCall: Int?
     var clockAdvance: Double = 0
+    var wallAdvance: Double = 0
+    var advanceWallOnClockCall: Int?
     var bootID = "boot"
     var changeBootIDOnClockCall: Int?
     var replacementBootID = "restarted-boot"
@@ -23,7 +25,7 @@ final class TestPlatform: RuntimeClock, PowerSampling, SleepFlagControlling, Rec
     var sampleLatency: Double = 0
     var writes: [Bool] = []
     var readCount = 0
-    var flagTurnsOffOnRead: Int?
+    var flagChangeOnRead: (number: Int, flag: FlagState)?
     var onWrite: ((Bool) -> Void)?
     var onFence: (() -> Void)?
     var failFence = false
@@ -36,7 +38,8 @@ final class TestPlatform: RuntimeClock, PowerSampling, SleepFlagControlling, Rec
         clockCallCount += 1
         if clockCallCount == advanceTimeOnClockCall { time += clockAdvance }
         if clockCallCount == changeBootIDOnClockCall { bootID = replacementBootID }
-        return ClockSample(continuousSeconds: time, wallDate: Date(timeIntervalSince1970: time), bootID: bootID)
+        let wallTime = time + (clockCallCount >= (advanceWallOnClockCall ?? .max) ? wallAdvance : 0)
+        return ClockSample(continuousSeconds: time, wallDate: Date(timeIntervalSince1970: wallTime), bootID: bootID)
     }
     func sample(flag: FlagState) -> PowerSnapshot {
         time += sampleLatency
@@ -45,7 +48,7 @@ final class TestPlatform: RuntimeClock, PowerSampling, SleepFlagControlling, Rec
     }
     func read() throws -> FlagState {
         readCount += 1
-        if readCount == flagTurnsOffOnRead { flag = .off }
+        if let change = flagChangeOnRead, readCount == change.number { flag = change.flag }
         if failRead { throw RuntimeFailure.unavailable("read failed") }
         return flag
     }
@@ -84,21 +87,58 @@ struct HelperEngineTests {
         #expect(platform.readCount == 2) // Pre-dispatch watchdog plus live reply read-back.
     }
 
-    @Test func renewalReplyReadbackAndWatchdogHandleFlagDrift() throws {
+    @Test func renewalReplyReadbackStopsImmediatelyOnFlagDrift() throws {
         let platform = TestPlatform(); let engine = platform.engine(); let client = UUID()
         var request = try platform.acquire()
         #expect(engine.handle(request, client: client).success)
 
         platform.readCount = 0
-        platform.flagTurnsOffOnRead = 2
+        platform.flagChangeOnRead = (2, .off)
         request.operation = .renew
         let reply = engine.handle(request, client: client)
-        #expect(reply.flag == .off)
+        #expect(!reply.success && reply.flag == .off)
+        #expect(!reply.leaseActive && !reply.ownsOverride && !reply.recoveryPending)
+        #expect(platform.record == nil)
 
-        platform.flagTurnsOffOnRead = nil
+        platform.flagChangeOnRead = nil
         engine.watchdog()
         let status = engine.handle(WireRequest(operation: .inspect, sessionID: UUID(), generation: 1), client: client)
         #expect(status.flag == .off && !status.leaseActive && !status.ownsOverride)
+    }
+
+    @Test func replacementCannotReviveAnAbsoluteDeadlineThatPassedDuringVerification() throws {
+        let platform = TestPlatform(), engine = platform.engine(), client = UUID()
+        var request = try platform.acquire()
+        request.deadline = try SessionDeadline(duration: .until(Date(timeIntervalSince1970: 130)), clock: platform.now())
+        #expect(engine.handle(request, client: client).success)
+
+        var replacement = try platform.acquire(generation: 2, session: request.sessionID)
+        replacement.operation = .replace
+        platform.clockCallCount = 0
+        // The preflight sample and clock precede the replacement sample.
+        platform.advanceWallOnClockCall = 3
+        platform.wallAdvance = 120
+        let result = engine.handle(replacement, client: client)
+        #expect(!result.success && !result.leaseActive && !result.ownsOverride && result.flag == .off)
+        #expect(platform.writes == [true, false])
+    }
+
+    @Test func finalReplyCannotConfirmExpiredActivationAndKeepsFailedCleanupPending() throws {
+        let platform = TestPlatform(), engine = platform.engine()
+        let request = try platform.acquire(seconds: 5)
+        platform.clockCallCount = 0
+        // Finish preflight and enable verification, then cross the hard deadline during the reply.
+        platform.advanceTimeOnClockCall = 5
+        platform.clockAdvance = 6
+        platform.failRestore = true
+        let result = engine.handle(request, client: UUID())
+        #expect(!result.success && !result.leaseActive && result.ownsOverride && result.recoveryPending)
+        #expect(result.failureCode == .recoveryRequired && platform.record != nil)
+        #expect(platform.writes == [true, false])
+
+        platform.failRestore = false
+        engine.watchdog()
+        #expect(platform.flag == .off && platform.record == nil)
     }
 
     @Test func renewalCannotExtendLeaseThatExpiresAfterPreflight() throws {
@@ -157,6 +197,24 @@ struct HelperEngineTests {
         #expect(result.success && result.flag == .off && !result.ownsOverride)
         #expect(platform.writes == [true, false])
         #expect(platform.record == nil)
+    }
+
+    @Test(arguments: [WireOperation.release, .recover])
+    func cleanupCannotConfirmOrClearANewlyObservedOverride(_ operation: WireOperation) throws {
+        let platform = TestPlatform(), engine = platform.engine(), client = UUID(), session = UUID()
+        if operation == .release {
+            #expect(engine.handle(try platform.acquire(session: session), client: client).success)
+        } else {
+            platform.flag = .on
+        }
+        platform.readCount = 0
+        // Release also reads during the active lease's preflight watchdog.
+        platform.flagChangeOnRead = (operation == .release ? 3 : 2, .on)
+        let result = engine.handle(WireRequest(operation: operation, sessionID: session, generation: 2), client: client)
+        #expect(!result.success && result.flag == .on && !result.ownsOverride && !result.leaseActive)
+        #expect(result.failureCode == .operationFailed && !result.recoveryPending && platform.record == nil)
+        engine.watchdog()
+        #expect(platform.flag == .on && platform.writes.filter { !$0 }.count == 1)
     }
 
     @Test func watchdogExpiresFrozenClientAndDoesNotRearm() throws {
@@ -298,6 +356,29 @@ struct HelperEngineTests {
         platform.failFence = false; engine.watchdog()
         let result = engine.handle(WireRequest(operation: .inspect, sessionID: UUID(), generation: 1), client: UUID())
         #expect(result.success && !result.recoveryPending && platform.writes.isEmpty)
+    }
+
+    @Test func onlyCleanIdleWatchdogTicksSkipTheCommandFence() throws {
+        let platform = TestPlatform(), engine = platform.engine()
+        var entries = 0
+        platform.onFence = { entries += 1 }
+        engine.watchdog()
+        engine.watchdog()
+        engine.watchdog()
+        #expect(entries == 1)
+
+        #expect(engine.handle(try platform.acquire(), client: UUID()).success)
+        engine.watchdog()
+        #expect(entries == 3)
+        platform.failRestore = true
+        platform.time += 61
+        engine.watchdog()
+        #expect(platform.record != nil && entries == 4)
+        platform.failRestore = false
+        engine.watchdog()
+        #expect(platform.record == nil && entries == 5)
+        engine.watchdog()
+        #expect(entries == 5)
     }
 
     @Test func ownedRestorationRetriesAfterFenceBecomesAvailable() throws {

@@ -8,6 +8,11 @@ private enum XPCTransportCallbackTestFailure: Error, Equatable, Sendable {
 }
 
 struct HelperTransportTests {
+    @Test func everyLeaseActivationRequiresTheCurrentBuildButCleanupRemainsAvailable() {
+        let gated = WireOperation.allCases.filter(\.requiresCurrentHelperBuild)
+        #expect(gated == [.acquire, .renew, .replace])
+    }
+
     @Test func onlyExactProductionAndDevelopmentPairsResolve() throws {
         guard let production = HelperIdentity.configuration(
             appIdentifier: HelperIdentity.appID,

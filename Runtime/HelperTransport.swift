@@ -136,6 +136,15 @@ public enum HelperIdentity {
     func disconnect()
 }
 
+extension WireOperation {
+    var requiresCurrentHelperBuild: Bool {
+        switch self {
+        case .acquire, .renew, .replace: true
+        case .inspect, .release, .recover: false
+        }
+    }
+}
+
 final class ReplyOnce: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Data, any Error>?
@@ -183,7 +192,7 @@ enum XPCTransportCallbacks {
         guard let configuration = HelperIdentity.applicationConfiguration() else {
             throw RuntimeFailure.unavailable("This app bundle does not have a recognized LidPilot helper identity.")
         }
-        let activates = request.operation == .acquire || request.operation == .renew
+        let activates = request.operation.requiresCurrentHelperBuild
         if activates, verifiedBuild != build {
             let status = try await send(WireRequest(operation: .inspect, sessionID: request.sessionID, generation: request.generation))
             guard status.helperBuild == build else {

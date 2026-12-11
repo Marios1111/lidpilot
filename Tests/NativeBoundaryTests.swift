@@ -7,7 +7,8 @@ struct NativeBoundaryTests {
     @Test func powerOutputParserFailsClosed() {
         #expect(PMSetDriver.parse("System-wide power settings:\n SleepDisabled\t\t1\n") == .on)
         #expect(PMSetDriver.parse("SleepDisabled 0\n") == .off)
-        for text in ["", "SleepDisabled 2", "SleepDisabled 1 extra", "SleepDisabled 0\nSleepDisabled 1"] {
+        for text in ["", "SleepDisabled 2", "SleepDisabled 1 extra", "SleepDisabled 0\nSleepDisabled 1",
+                     "SleepDisabled 0\nSleepDisabled 1 extra", "SleepDisabled\nSleepDisabled 1"] {
             #expect(PMSetDriver.parse(text) == .unknown)
         }
     }
