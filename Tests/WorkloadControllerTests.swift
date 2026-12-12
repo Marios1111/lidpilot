@@ -17,6 +17,52 @@ import LidPilotCore
                       turnID: id, sequence: sequence, timestamp: platform.now().wallDate, state: state, exitCode: exit)
     }
 
+    @Test func hookHistoryPreservesDuplicateChecksAndIndependentRouterCopies() throws {
+        let now = Date()
+        func signal(_ invocation: Int) -> HookSignal {
+            HookSignal(source: .codex, adapterVersion: "0.154.0", eventName: "PreToolUse", sessionID: "session",
+                       turnID: "turn", invocationID: "tool-\(invocation)", capturedAt: now)
+        }
+        var router = HookRouter()
+        for i in 0..<512 {
+            let events = try router.events(for: signal(i), now: now)
+            #expect(events.first?.sequence == UInt64(i + 1))
+        }
+        // A replay at capacity must be rejected before the window rotates.
+        #expect(try router.events(for: signal(511), now: now).isEmpty)
+        var copy = router
+        #expect(try router.events(for: signal(512), now: now).first?.sequence == 513)
+        #expect(try router.events(for: signal(512), now: now).isEmpty)
+        #expect(try copy.events(for: signal(511), now: now).isEmpty)
+        #expect(try copy.events(for: signal(512), now: now).first?.sequence == 513)
+        router.reset()
+        #expect(try router.events(for: signal(512), now: now).first?.sequence == 1)
+        #expect(try copy.events(for: signal(512), now: now).isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func hookReplaysStayBlockedUntilStopOrDisarm(disarm: Bool) async throws {
+        let (controller, platform, _, _) = setup()
+        let signal = HookSignal(source: .codex, adapterVersion: "0.154.0", eventName: "PreToolUse",
+                                sessionID: "session", turnID: "turn", invocationID: "event", capturedAt: platform.now().wallDate)
+        func send() async throws {
+            try await controller.handleHook(signal, mode: .display, policy: SafetyPolicy(), options: WorkloadOptions())
+        }
+        try controller.armWorkloads()
+        try await send()
+        #expect(controller.phase == .active)
+        let deadline = controller.workloads.records.first?.holdDeadline
+        platform.time += 1
+        try await send()
+        #expect(controller.workloads.records.first?.holdDeadline == deadline)
+        if disarm { await controller.disarmWorkloads() } else { await controller.stop() }
+        #expect(!controller.integrationsArmed && controller.workloads.records.isEmpty)
+        try controller.armWorkloads()
+        try await send()
+        #expect(controller.phase == .active && controller.workloads.records.first?.sequence == 1)
+        await controller.stop()
+    }
+
     @Test func finishedCommandPreservesLectureAndReleasesOnlyClosedHold() async throws {
         let (c, p, a, t) = setup()
         await c.start(mode: .display, duration: .seconds(3600), policy: SafetyPolicy())

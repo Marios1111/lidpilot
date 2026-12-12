@@ -76,8 +76,12 @@ public struct HookRouter: Sendable {
         guard (-5...60).contains(now.timeIntervalSince(signal.capturedAt)) else { throw ControlError.invalid }
         let key = signal.source.rawValue + ":" + signal.sessionID
         guard sessions[key] != nil || sessions.count < 128 else { throw ControlError.busy }
-        var session = sessions[key] ?? Session()
-        guard signal.capturedAt >= session.latest else { return [] }
+        guard signal.capturedAt >= (sessions[key]?.latest ?? .distantPast) else { return [] }
+        // Borrow the dictionary entry so inserting a nonce doesn't copy its entire history.
+        return Self.route(signal, workloads: workloads, session: &sessions[key, default: Session()])
+    }
+
+    private static func route(_ signal: HookSignal, workloads: [WorkloadRecord], session: inout Session) -> [WorkloadEvent] {
         let dedup = signal.invocationID.map { signal.eventName + ":" + $0 } ?? signal.nonce
         guard !session.seen.contains(dedup) else { return [] }
         // A bounded event-history window is enough for transport duplicates; the
@@ -85,7 +89,6 @@ public struct HookRouter: Sendable {
         if session.seen.count >= 512 { session.seen.removeAll() }
         session.seen.insert(dedup)
         session.latest = signal.capturedAt
-        defer { sessions[key] = session }
         if signal.eventName == "SessionStart" { return [] }
         if signal.eventName == "SessionEnd" || (signal.eventName == "Interrupt" && signal.taskID == nil) {
             // Disconnect/cancel is unknown, never successful completion. Release

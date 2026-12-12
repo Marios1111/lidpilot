@@ -124,11 +124,16 @@ public struct WorkloadRecord: Codable, Equatable, Identifiable, Sendable {
     public let holdDeadline: SessionDeadline
     public let exitCode: Int?
 
-    public var id: String {
-        Self.identityKey(source: source, sessionID: sessionID, turnID: turnID, taskID: taskID)
+    /// The identity is immutable across updates, including expiry and continuation.
+    public let id: String
+
+    public func isHolding(at clock: ClockSample) -> Bool {
+        (state == .working || state == .waiting || state == .idle) &&
+            !hardDeadline.isExpired(at: clock) && !holdDeadline.isExpired(at: clock)
     }
 
     fileprivate init(
+        id: String,
         source: WorkloadSource,
         sessionID: String,
         turnID: String,
@@ -143,6 +148,7 @@ public struct WorkloadRecord: Codable, Equatable, Identifiable, Sendable {
         holdDeadline: SessionDeadline,
         exitCode: Int?
     ) {
+        self.id = id
         self.source = source
         self.sessionID = sessionID
         self.turnID = turnID
@@ -166,6 +172,7 @@ public struct WorkloadRecord: Codable, Equatable, Identifiable, Sendable {
         holdDeadline: SessionDeadline
     ) -> Self {
         Self(
+            id: id,
             source: source,
             sessionID: sessionID,
             turnID: turnID,
@@ -257,6 +264,7 @@ public struct WorkloadRecord: Codable, Equatable, Identifiable, Sendable {
         try holdDeadline.validate()
 
         self.init(
+            id: id,
             source: source,
             sessionID: sessionID,
             turnID: turnID,
@@ -398,10 +406,7 @@ public struct WorkloadRegistry: Sendable {
             return true
         }
 
-        guard !tombstones.contains(key) else {
-            return false
-        }
-        guard Self.knownIdentityCount(records: records, tombstones: tombstones) < 512 else {
+        guard knownIdentityCount < 512 else {
             throw WorkloadError.identityCapacityReached
         }
 
@@ -436,6 +441,7 @@ public struct WorkloadRegistry: Sendable {
         }
 
         records.append(WorkloadRecord(
+            id: key,
             source: event.source,
             sessionID: event.sessionID,
             turnID: event.turnID,
@@ -477,11 +483,7 @@ public struct WorkloadRegistry: Sendable {
             return []
         }
         return records.compactMap { record in
-            guard record.state == .working || record.state == .waiting || record.state == .idle,
-                  !record.hardDeadline.isExpired(at: at),
-                  !record.holdDeadline.isExpired(at: at) else {
-                return nil
-            }
+            guard record.isHolding(at: at) else { return nil }
             return WorkloadHold(id: record.id, mode: record.mode, deadline: record.holdDeadline)
         }
     }
@@ -548,19 +550,18 @@ public struct WorkloadRegistry: Sendable {
         }
     }
 
-    private static func knownIdentityCount(
-        records: [WorkloadRecord],
-        tombstones: Set<String>
-    ) -> Int {
-        var keys = tombstones
-        keys.formUnion(records.map(\.id))
-        return keys.count
+    private var knownIdentityCount: Int {
+        // Records are unique. Terminal records may still be visible as well as tombstoned.
+        records.reduce(into: tombstones.count) { count, record in
+            if !tombstones.contains(record.id) { count += 1 }
+        }
     }
 }
 
 private extension WorkloadRecord {
     func replacingState(_ state: WorkloadState, updatedAt: ClockSample) -> Self {
         Self(
+            id: id,
             source: source,
             sessionID: sessionID,
             turnID: turnID,

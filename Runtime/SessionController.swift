@@ -34,7 +34,12 @@ public enum SessionPhase: String, Codable, Sendable {
     public private(set) var manualMode: Mode?
     public private(set) var manualDeadline: SessionDeadline?
     public private(set) var workloads = WorkloadRegistry()
-    public private(set) var integrationsArmed = false
+    // Replay history belongs to one armed period, including gaps between tasks.
+    // Never retain it after a manual stop, safety shutdown or disarm.
+    @ObservationIgnored private var hookRouter = HookRouter()
+    public private(set) var integrationsArmed = false {
+        didSet { if !integrationsArmed { hookRouter.reset() } }
+    }
     public var onWorkloadCompletion: ((String) -> Void)?
     public private(set) var lastConfirmedOperation: String?
     private var request: RequestPlan?
@@ -69,8 +74,8 @@ public enum SessionPhase: String, Codable, Sendable {
     /// Only confirmed, unexpired requests may be presented as keeping the Mac awake.
     public var protectedWorkloads: [WorkloadRecord] {
         guard phase == .active else { return [] }
-        let ids = Set(workloads.activeHolds(at: clock.now()).map(\.id))
-        return workloads.records.filter { ids.contains($0.id) }
+        let now = clock.now()
+        return workloads.records.filter { $0.isHolding(at: now) }
     }
     public var nextCheckDelay: Double {
         let now = clock.now()
@@ -161,6 +166,14 @@ public enum SessionPhase: String, Codable, Sendable {
         if let request { await applyRequests(policy: request.policy) }
     }
 
+    public func handleHook(_ signal: HookSignal, mode: Mode, policy: SafetyPolicy, options: WorkloadOptions) async throws {
+        guard integrationsArmed else { throw RuntimeFailure.unavailable("Task hooks are disarmed.") }
+        let events = try hookRouter.events(for: signal, workloads: workloads.records, now: clock.now().wallDate)
+        for event in events {
+            try await handleWorkload(event, mode: mode, policy: policy, options: options)
+        }
+    }
+
     public func handleWorkload(_ event: WorkloadEvent, mode: Mode, policy: SafetyPolicy,
                                options: WorkloadOptions, explicitStart: Bool = false) async throws {
         guard canStart else { throw RuntimeFailure.unavailable(message) }
@@ -175,19 +188,19 @@ public enum SessionPhase: String, Codable, Sendable {
             try preflight(mode: mode, policy: policy, requireOpenLid: mode.needsHelper)
         }
         try policy.validate()
-        var candidate = workloads
-        guard try candidate.apply(event, mode: mode, options: options, at: clock.now()) else {
+        // The registry validates before committing any change. Mutating it in
+        // place avoids copying every retained record for each event.
+        guard try workloads.apply(event, mode: mode, options: options, at: clock.now()) else {
             if event.source == .command, event.state == .working,
-               !workloads.activeHolds(at: clock.now()).contains(where: { $0.id == existing?.id }) {
+               existing?.isHolding(at: clock.now()) != true {
                 throw RuntimeFailure.unavailable("This command's protection has ended. Start a new request explicitly.")
             }
             return
         }
-        workloads = candidate
         await applyRequests(policy: policy)
         if event.state == .working {
             let record = workloads.records.first { $0.source == event.source && $0.sessionID == event.sessionID && $0.turnID == event.turnID && $0.taskID == event.taskID }
-            guard phase == .active, let record, workloads.activeHolds(at: clock.now()).contains(where: { $0.id == record.id }) else {
+            guard phase == .active, let record, record.isHolding(at: clock.now()) else {
                 throw RuntimeFailure.unavailable("The workload's protection was not confirmed. It may have been stopped or expired.")
             }
         }
@@ -208,7 +221,9 @@ public enum SessionPhase: String, Codable, Sendable {
     }
 
     private func currentHolds(at now: ClockSample) -> [RequestHold] {
-        var result = workloads.activeHolds(at: now).map { RequestHold(mode: $0.mode, deadline: $0.deadline) }
+        var result = workloads.records.compactMap { record in
+            record.isHolding(at: now) ? RequestHold(mode: record.mode, deadline: record.holdDeadline) : nil
+        }
         if let manualMode, let manualDeadline, !manualDeadline.isExpired(at: now) {
             result.append(RequestHold(mode: manualMode, deadline: manualDeadline))
         }

@@ -67,7 +67,6 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     var onStatusChange: (() -> Void)?
     var shortcuts: GlobalShortcuts!
     private var controlServer: LocalControlServer?
-    private var hookRouter = HookRouter()
     private let defaults: UserDefaults
     private let observer: StateObserver?
     @ObservationIgnored private var hookRefresh: Task<Void, Never>?
@@ -188,7 +187,6 @@ enum DurationChoice: String, CaseIterable, Identifiable {
 
     func stopForSystemEvent(_ reason: String) {
         guard controller.hasSession || controller.integrationsArmed else { return }
-        hookRouter.reset()
         Task { await controller.stop(reason: reason, safety: true) }
     }
 
@@ -403,12 +401,12 @@ enum DurationChoice: String, CaseIterable, Identifiable {
             do {
                 guard canEnableAgentTasks else { controlError = agentTaskHint; return }
                 guard !controller.integrationsArmed else { return }
-                try controller.armWorkloads(); hookRouter.reset(); controlError = nil
+                try controller.armWorkloads()
+                controlError = nil
                 lastHookReceived.removeAll()
                 onStatusChange?()
             } catch { controlError = error.localizedDescription }
         } else {
-            hookRouter.reset()
             changingAgentTasks = true
             Task {
                 await controller.disarmWorkloads()
@@ -451,7 +449,6 @@ enum DurationChoice: String, CaseIterable, Identifiable {
             return reply(.success, diagnostics: request.operation == .diagnostics ? diagnostics.recentEntries() : nil)
         }
         if request.operation == .stop {
-            hookRouter.reset()
             await controller.stop()
             return reply(controller.phase == .off ? .success : .unverified)
         }
@@ -472,10 +469,13 @@ enum DurationChoice: String, CaseIterable, Identifiable {
                 guard controller.phase == .active, controller.manualMode == mode, controller.generation >= before else { return reply(resultCode) }
             case .arm:
                 if !controller.integrationsArmed {
-                    try controller.armWorkloads(); hookRouter.reset(); lastHookReceived.removeAll()
+                    try controller.armWorkloads()
+                    lastHookReceived.removeAll()
                     onStatusChange?()
                 }
-            case .disarm: await controller.disarmWorkloads(); hookRouter.reset(); onStatusChange?()
+            case .disarm:
+                await controller.disarmWorkloads()
+                onStatusChange?()
             case .taskStart, .taskEvent:
                 let options = WorkloadOptions(waitingGrace: waitingGrace, settlingInterval: 3, staleAfter: 60,
                                               maximumDuration: request.seconds ?? 28_800)
@@ -483,8 +483,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
                                                     explicitStart: request.operation == .taskStart)
             case .hook:
                 guard controller.integrationsArmed else { return reply(.blocked, "Task hooks are disarmed.") }
-                let events = try hookRouter.events(for: request.hook!, workloads: controller.workloads.records)
-                for event in events { try await controller.handleWorkload(event, mode: workloadMode, policy: policy, options: workloadOptions) }
+                try await controller.handleHook(request.hook!, mode: workloadMode, policy: policy, options: workloadOptions)
             default: return reply(.invalidInput)
             }
             return reply(.success)

@@ -93,6 +93,22 @@ private final class CountingSampler: PowerSampling, @unchecked Sendable {
         #expect(controller.phase == .off && power.state == .off)
     }
 
+    @Test func completedOperationQueueReleasesControllerAndTransport() async {
+        weak var owner: SessionController?
+        weak var client: TestTransport?
+        do {
+            let (controller, _, _, transport) = setup()
+            owner = controller
+            client = transport
+            await controller.start(mode: .smart, duration: .seconds(300), policy: SafetyPolicy())
+            await controller.reconcile()
+            await controller.stop()
+            #expect(transport.requests.map(\.operation) == [.acquire, .renew, .release])
+        }
+        await Task.yield()
+        #expect(owner == nil && client == nil)
+    }
+
     @Test(arguments: [FlagState.on, .unknown])
     func stopAndSleepRequiresAnOffReadbackEvenWhenReleaseReportsSuccess(flag: FlagState) async {
         let (controller, _, power, transport) = setup()

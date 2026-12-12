@@ -159,6 +159,7 @@ final class WorkloadTests: CoreTestCase {
             at: clock(continuous: 100)
         ))
         let originalHardDeadline = try XCTUnwrap(registry.records.first?.hardDeadline)
+        let originalID = try XCTUnwrap(registry.records.first?.id)
         XCTAssertTrue(try registry.apply(
             event("idle-1", sequence: 2, state: .idle),
             mode: .closed,
@@ -175,6 +176,8 @@ final class WorkloadTests: CoreTestCase {
         XCTAssertEqual(registry.records.first?.holdDeadline, idleDeadline)
         XCTAssertEqual(registry.activeHolds(at: clock(continuous: 103)).count, 1)
         XCTAssertTrue(registry.activeHolds(at: clock(continuous: 104)).isEmpty)
+        XCTAssertTrue(registry.records[0].isHolding(at: clock(continuous: 103)))
+        XCTAssertFalse(registry.records[0].isHolding(at: clock(continuous: 104)))
 
         XCTAssertTrue(try registry.apply(
             event("continued", sequence: 4, state: .working),
@@ -184,6 +187,7 @@ final class WorkloadTests: CoreTestCase {
         ))
         XCTAssertEqual(registry.records.first?.startedAt, clock(continuous: 100))
         XCTAssertEqual(registry.records.first?.hardDeadline, originalHardDeadline)
+        XCTAssertEqual(registry.records.first?.id, originalID)
         XCTAssertEqual(registry.activeHolds(at: clock(continuous: 106)).count, 1)
     }
 
@@ -364,5 +368,11 @@ final class WorkloadTests: CoreTestCase {
         let decoded = try JSONDecoder().decode(WorkloadRecord.self, from: data)
         XCTAssertEqual(decoded, records[0])
         XCTAssertEqual(decoded.id, records[0].id)
+        var mismatched = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        mismatched["id"] = records[1].id
+        let invalid = try JSONSerialization.data(withJSONObject: mismatched)
+        XCTAssertThrowsError(try JSONDecoder().decode(WorkloadRecord.self, from: invalid)) {
+            XCTAssertEqual($0 as? WorkloadError, .invalidEvent)
+        }
     }
 }
