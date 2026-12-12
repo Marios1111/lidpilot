@@ -148,12 +148,30 @@ extension WireOperation {
 final class ReplyOnce: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Data, any Error>?
+    private var timeout: DispatchSourceTimer?
     init(_ continuation: CheckedContinuation<Data, any Error>) { self.continuation = continuation }
+
+    func scheduleTimeout(after interval: DispatchTimeInterval = .seconds(30)) {
+        lock.lock(); defer { lock.unlock() }
+        // A synchronous reply or proxy failure may have already finished the request.
+        guard continuation != nil, timeout == nil else { return }
+        let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+        timer.schedule(deadline: .now() + interval)
+        // Keep the continuation alive even if XPC drops both callbacks. Every outcome
+        // breaks this reference in finish, including the timeout itself.
+        timer.setEventHandler(handler: XPCTransportCallbacks.timeoutHandler(for: self))
+        timeout = timer
+        timer.resume()
+    }
+
     func finish(_ result: Result<Data, any Error>) {
         lock.lock()
         let waiting = continuation
+        let timer = timeout
         continuation = nil
+        timeout = nil
         lock.unlock()
+        timer?.cancel()
         waiting?.resume(with: result)
     }
 }
@@ -218,8 +236,7 @@ enum XPCTransportCallbacks {
                     return
                 }
                 endpoint.exchange(payload, reply: XPCTransportCallbacks.replyHandler(for: once))
-                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 30,
-                                                               execute: XPCTransportCallbacks.timeoutHandler(for: once))
+                once.scheduleTimeout()
             }
             let reply = try WireReply.decode(data)
             verifiedBuild = reply.helperBuild

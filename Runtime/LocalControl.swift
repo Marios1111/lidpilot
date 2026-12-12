@@ -256,6 +256,9 @@ public final class LocalControlServer: @unchecked Sendable {
 
     public init(handler: @escaping @Sendable (ControlRequest) async -> ControlReply) { self.handler = handler }
 
+    // The last reference can be released by the accept queue itself. Do not sync back to it.
+    deinit { closeListener() }
+
     public func start(path: String) throws {
         try queue.sync {
             guard listener == -1 else { return }
@@ -266,11 +269,11 @@ public final class LocalControlServer: @unchecked Sendable {
                 guard info.st_mode & S_IFMT == S_IFSOCK, info.st_uid == getuid(), info.st_mode & 0o777 == 0o600 else { throw ControlError.unsafePath }
                 let probe = socket(AF_UNIX, SOCK_STREAM, 0)
                 guard probe >= 0 else { throw ControlError.unavailable }
+                defer { close(probe) }
                 _ = fcntl(probe, F_SETFL, O_NONBLOCK)
                 var addr = try LocalControl.address(path)
                 let result = withUnsafePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(probe, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
                 let code = errno
-                close(probe)
                 guard result != 0, code == ECONNREFUSED else { throw ControlError.busy }
                 guard unlink(path) == 0 else { throw ControlError.unsafePath }
             }
@@ -295,14 +298,16 @@ public final class LocalControlServer: @unchecked Sendable {
     }
 
     public func stop() {
-        queue.sync {
-            source?.cancel(); source = nil; listener = -1
-            if let path = socketPath {
-                var info = stat()
-                if lstat(path, &info) == 0, info.st_ino == inode { unlink(path) }
-            }
-            socketPath = nil
+        queue.sync { closeListener() }
+    }
+
+    private func closeListener() {
+        source?.cancel(); source = nil; listener = -1
+        if let path = socketPath {
+            var info = stat()
+            if lstat(path, &info) == 0, info.st_ino == inode { unlink(path) }
         }
+        socketPath = nil
     }
 
     private func acceptAvailable() {

@@ -169,6 +169,23 @@ struct DeveloperToolsTests {
         chmod(directory, 0o700)
     }
 
+    @Test func releasingAControlServerRemovesOnlyItsOwnSocket() throws {
+        let directory = "/private/tmp/lp-lifetime-\(UUID().uuidString)"
+        let path = directory + "/control.sock"
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        for replacePath in [false, true] {
+            var server: LocalControlServer? = LocalControlServer { _ in ControlReply(code: .success, message: "ok") }
+            try server?.start(path: path)
+            #expect(FileManager.default.fileExists(atPath: path))
+            if replacePath {
+                try FileManager.default.moveItem(atPath: path, toPath: directory + "/retired.sock")
+                try Data("replacement".utf8).write(to: URL(fileURLWithPath: path))
+            }
+            server = nil
+            #expect(FileManager.default.fileExists(atPath: path) == replacePath)
+        }
+    }
+
     @Test func commandSupervisorPreservesStatusAndWaitsForKnownChildren() throws {
         #expect(try CommandSupervisor.run(arguments: ["/bin/sh", "-c", "exit 23"], heartbeat: {}) == 23)
         #expect(try CommandSupervisor.run(arguments: ["/a/missing/lidpilot-test-command"], heartbeat: {}) == 127)

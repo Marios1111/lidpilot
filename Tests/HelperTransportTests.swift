@@ -84,6 +84,7 @@ struct HelperTransportTests {
         do {
             let _: Data = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, any Error>) in
                 let once = ReplyOnce(continuation)
+                once.scheduleTimeout()
                 let handler = XPCTransportCallbacks.remoteErrorHandler(for: once)
                 Task.detached(priority: .utility) { handler(expected) }
             }
@@ -91,6 +92,39 @@ struct HelperTransportTests {
         } catch {
             #expect((error as? XPCTransportCallbackTestFailure) == expected)
         }
+    }
+
+    @MainActor @Test(arguments: [false, true])
+    func completedReplyReleasesItsTimeoutEvenWhenItArrivesImmediately(_ immediate: Bool) async throws {
+        weak var observed: ReplyOnce?
+        let value: Data = try await withCheckedThrowingContinuation { continuation in
+            let once = ReplyOnce(continuation)
+            observed = once
+            if !immediate { once.scheduleTimeout() }
+            XPCTransportCallbacks.replyHandler(for: once)(Data([1]))
+            if immediate { once.scheduleTimeout() }
+            // A late second callback cannot resume the continuation again.
+            XPCTransportCallbacks.timeoutHandler(for: once)()
+        }
+        #expect(value == Data([1]))
+        for _ in 0..<100 where observed != nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(observed == nil)
+    }
+
+    @MainActor @Test func droppedCallbacksStillTimeOutAndReleaseTheContinuation() async throws {
+        weak var observed: ReplyOnce?
+        do {
+            let _: Data = try await withCheckedThrowingContinuation { continuation in
+                let once = ReplyOnce(continuation)
+                observed = once
+                once.scheduleTimeout(after: .milliseconds(10))
+            }
+            Issue.record("A missing XPC reply was treated as successful.")
+        } catch {
+            #expect(error as? RuntimeFailure == .unavailable("The helper did not reply in time."))
+        }
+        for _ in 0..<100 where observed != nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(observed == nil)
     }
 
 }
