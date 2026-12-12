@@ -1,5 +1,35 @@
 # LidPilot continuity
 
+## 2026-12-12 — Memory and lifetime follow-up
+
+- The [hosted check for `859c0a2`](https://github.com/Marios1111/lidpilot/actions/runs/48901476756)
+  passed. Use it as the comparison point for the resource follow-up. The
+  original session/UI review started from `e9af9b0`.
+- `466cef5` closes the listener on scope exit and the probe on a rejected
+  endpoint. Only the dispatch source cancellation handler closes its own
+  descriptor. XPC completion cancels the 30-second fallback while preserving
+  a live timeout if both callbacks disappear.
+- `9a929bd` keeps hook replay history in SessionController for one armed
+  period. Keep it through idle gaps, discard it on Stop, safety shutdown or
+  disarm. The registry validates before mutation, so a second full snapshot
+  is unnecessary. Keep the identity check on decode and the 128/512 bounds.
+- Window lifetime checks use the ad-hoc Debug fixture, disposable mock
+  sessions and `leaks --noContent`. Never run preview commands against the
+  installed session. A short app-only reading cannot satisfy the signed
+  app/helper gate in [PERFORMANCE.md](docs/PERFORMANCE.md).
+- `32db145` releases closed windows and sheet data. A four-second delay
+  keeps quick popover reopens warm. An immediate teardown trial made those
+  reopens slower and disabling animation did not eliminate transient memory
+  spikes. Start before onboarding routes directly to Welcome even when the
+  panel has never opened. Use weak captures for the Debug lifetime probe
+  across Swift compiler versions.
+- The [resource checks](docs/VERIFICATION.md) cover 209 regular tests, a
+  separate 156-test profiling build, CLI and UI smoke, callback and socket
+  lifetimes, plus 36 simulated cycles. The final window fixture settled
+  at 57.70 MiB versus 68.72 MiB at `859c0a2`. The two auxiliary windows
+  cost more CPU to recreate. Results are local and exclude signed helper
+  and real hardware qualification. No installation or release.
+
 ## 2026-12-12 — Session, helper and native interface review
 
 - Baseline `dev` at `e9af9b0`: ad-hoc Debug/Release, 122 Runtime,

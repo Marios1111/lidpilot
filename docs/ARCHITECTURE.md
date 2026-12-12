@@ -86,6 +86,9 @@ immutable parameters until another explicit replacement.
 
 Turn Off and mandatory safety clear all requests and disarm hooks. Explicit
 hook disarm removes agent requests while preserving manual and command work.
+The controller owns the hook replay history for the entire armed period.
+Keep that history when the last hold expires while still armed. Discard it
+at disarm, including on safety shutdown and manual Stop.
 Launch never restores workloads. The UI distinguishes requested/effective state
 from sampled observations and does not claim physical sleep or panel state.
 

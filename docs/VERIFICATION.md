@@ -1,5 +1,60 @@
 # LidPilot verification
 
+## Resource and lifetime review on dev — December 12, 2026
+
+The [previous CI run](https://github.com/Marios1111/lidpilot/actions/runs/48901476756)
+passed at `859c0a2`. The follow-up through `32db145` kept the same power
+policy and safety deadlines. Debug and Release built locally. The standard
+suites passed 152 Runtime, 34 Core and 23 app tests. The profiling build
+passed 156 tests with substantial overlap, plus one Python report test.
+The project generator, static checks, strict ad-hoc signature verification,
+Release fixture exclusion, all 46 native renders and the 65-second CLI
+smoke passed. Window and lease tests used simulated power.
+After switching the Debug-only lifetime check to weak captures, both builds,
+the native smoke and app tests passed again. In the interactive preview,
+Escape dismissed the report without saving and returned focus to Diagnostics.
+Closing Settings and reopening with Command-comma restored that section.
+
+| Matched local check | Before | After |
+|---|---:|---:|
+| Extra sockets and paths after dropping 12 listeners without Stop | 12 each | 0 |
+| Open descriptors after 12 rejected endpoint probes | +12 | +0 |
+| Completed XPC timeout wrappers still alive after 100 ms | 12 of 12 | 0 of 12 |
+| Median extra live heap during insertion near a 512-event history, 64 samples | 20,480 B | 0 B |
+| Median extra registry buffer during an update with 32 records | 12,288 B | 0 B |
+| Identity strings built during 32 updates / eight heartbeat and status passes | 3,136 / 1,024 | 32 / 0 |
+| Preview footprint after closing Settings and Welcome four times | 54.49 MiB | 48.86 MiB |
+| Preview footprint after four more popover cycles and seven seconds idle | 68.72 MiB | 57.70 MiB |
+
+Disposable Release probes measured temporary allocation deltas inside mock
+operations. Caching the ID adds 16 inline bytes per record plus string storage.
+All 32 stopped mock controllers deallocated. Explicit listener Stop was clean
+in both revisions. XPC checks used callbacks without a live privileged service.
+
+For the window comparison, instrumented Debug copies used the menu-bar scene
+layout and the real AppKit windows with synthetic data. Weak references
+confirmed that both windows, their controllers and the hidden panel released.
+All three quick reopens reused the panel before the four-second expiry.
+Median setup time across the three reopens was 11.6 to 8.9 ms for the panel
+and 50.9 to 82.5 ms for the two windows together. Four window pairs consumed
+483 to 559 ms of process CPU. The four popover cycles consumed 271 to 264 ms.
+Peak footprint still reached about 164 MiB. These are short local observations
+with scheduling noise. The native animation remains enabled.
+
+In the standard visible Debug preview, 36 sequential CLI Start/Stop cycles
+each returned Off with the simulated override and system assertion released.
+Four descriptors stayed open throughout. Physical footprint averaged 43.01 MiB
+before the cycles and 42.88 MiB afterward. Apple's `leaks --noContent`
+reported zero leaked bytes at both checkpoints and after the separate window
+run. The baseline also had zero reported heap leaks. A heap scan alone misses
+reachable views and open descriptors.
+
+An independent 45-second read-only sample of the already running installed
+build 21 averaged 50.34 MiB and 0.080% of one core for the app. Helper counters
+were unavailable. No new signed candidate or physical transition was tested.
+The combined 600-second [performance gate](PERFORMANCE.md) and
+[attended checks](#remaining-attended-checks-for-this-revision) remain open.
+
 ## Session and interface review on dev — December 12, 2026
 
 Source `f8bc8d2` was evaluated locally against `e9af9b0` on arm64 macOS

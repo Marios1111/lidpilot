@@ -233,17 +233,20 @@ import LidPilotRuntime
         model.start()
         showSettings(section: .safety)
         await Task.yield()
-        weak var settingsHost = settingsWindow?.contentViewController
-        weak var welcomeHost = welcomeWindow?.contentViewController
-        guard settingsHost != nil, welcomeHost != nil, !model.controller.hasSession else {
+        guard settingsWindow?.contentViewController != nil, welcomeWindow?.contentViewController != nil,
+              !model.controller.hasSession else {
             throw RuntimeFailure.unavailable("The auxiliary windows did not open.")
+        }
+        let contentReleased = { [weak settings = settingsWindow?.contentViewController,
+                                 weak welcome = welcomeWindow?.contentViewController] in
+            settings == nil && welcome == nil
         }
         settingsWindow?.close()
         welcomeWindow?.close()
-        for _ in 0..<100 where settingsHost != nil || welcomeHost != nil {
+        for _ in 0..<100 where !contentReleased() {
             try await Task.sleep(for: .milliseconds(20))
         }
-        guard settingsWindow == nil, welcomeWindow == nil, settingsHost == nil, welcomeHost == nil,
+        guard settingsWindow == nil, welcomeWindow == nil, contentReleased(),
               lastSettingsSection == .safety else {
             throw RuntimeFailure.unavailable("Closed windows should release their content and remember the selected section.")
         }
