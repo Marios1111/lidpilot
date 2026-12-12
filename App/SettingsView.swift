@@ -82,13 +82,20 @@ private struct SettingsSidebar: View {
 
 struct SettingsView: View {
     @Bindable var model: AppModel
+    private let onSectionChange: (SettingsSection) -> Void
     @State private var section: SettingsSection = .general
-    @State private var showingExport = false
+    private struct Report: Identifiable {
+        let id = UUID()
+        let text: String
+    }
+    @State private var exportPreview: Report?
     @State private var removingHelper = false
     @State private var actionError: String?
 
-    init(model: AppModel, initialSection: SettingsSection = .general) {
+    init(model: AppModel, initialSection: SettingsSection = .general,
+         onSectionChange: @escaping (SettingsSection) -> Void = { _ in }) {
         self.model = model
+        self.onSectionChange = onSectionChange
         _section = State(initialValue: initialSection)
     }
 
@@ -137,9 +144,9 @@ struct SettingsView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             if model.controller.phase == .recovery { section = .helper }
-            if section == .agents { model.refreshHookSetup() }
         }
-        .onChange(of: section) { _, value in
+        .onChange(of: section, initial: true) { _, value in
+            onSectionChange(value)
             if value == .agents { model.refreshHookSetup() }
         }
         .onChange(of: model.controller.phase) { _, phase in
@@ -162,16 +169,16 @@ struct SettingsView: View {
                 }
             }
         } message: { Text("LidPilot will verify that its controls are off before removing its helper registration.") }
-        .sheet(isPresented: $showingExport) {
+        .sheet(item: $exportPreview) { report in
             VStack(alignment: .leading, spacing: 16) {
                 Text("Review before exporting").font(.title2.weight(.semibold))
                 Text("This local report contains power status and recent LidPilot events. Review its contents before sharing.").foregroundStyle(.supportingText)
-                ScrollView { Text(model.exportPreview).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+                ScrollView { Text(report.text).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                     .padding(12).background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
                 HStack {
-                    Button("Cancel") { showingExport = false }.keyboardShortcut(.cancelAction)
+                    Button("Cancel") { exportPreview = nil }.keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button("Save Report…") { model.exportDiagnostics(); showingExport = false }
+                    Button("Save Report…") { model.exportDiagnostics(report.text); exportPreview = nil }
                         .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                 }
             }.padding(24).frame(width: 550, height: 430)
@@ -381,8 +388,7 @@ struct SettingsView: View {
                 HStack {
                     Button("Copy Status") { model.copyStatus() }
                     Button("Preview Export…") {
-                        model.exportPreview = model.diagnosticReport()
-                        showingExport = true
+                        exportPreview = Report(text: model.diagnosticReport())
                     }
                     Button("Clear Events") { model.diagnostics.clear() }
                 }

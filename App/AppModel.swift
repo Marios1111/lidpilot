@@ -48,8 +48,6 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     var launchAtLogin: Bool { loginStatus == .enabled }
     private(set) var notificationError: String?
     private(set) var requestingNotifications = false
-    var showOnboarding = false
-    var exportPreview = ""
     var cliEnabled: Bool { didSet { defaults.set(cliEnabled, forKey: "cliEnabled"); configureControl() } }
     var workloadMode: Mode { didSet { defaults.set(workloadMode.rawValue, forKey: "workloadMode") } }
     var waitingGrace: Double { didSet { defaults.set(waitingGrace, forKey: "waitingGrace") } }
@@ -64,6 +62,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     var controlError: String?
     private(set) var desktopAvailabilityError: String?
     var openPanel: (() -> Void)?
+    var openWelcome: (() -> Void)?
     var onStatusChange: (() -> Void)?
     var shortcuts: GlobalShortcuts!
     private var controlServer: LocalControlServer?
@@ -204,7 +203,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         }
     }
     func start() {
-        guard onboardingComplete else { showOnboarding = true; return }
+        guard onboardingComplete else { openWelcome?(); return }
         guard durationProblem == nil else { openPanel?(); return }
         refreshHelper()
         let mode = selectedMode, duration = sessionDuration
@@ -272,12 +271,12 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
     }
 
-    func exportDiagnostics() {
+    func exportDiagnostics(_ report: String) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "LidPilot-diagnostics.json"
         panel.allowedContentTypes = [.json]
         if panel.runModal() == .OK, let url = panel.url {
-            do { try exportPreview.write(to: url, atomically: true, encoding: .utf8) }
+            do { try report.write(to: url, atomically: true, encoding: .utf8) }
             catch { diagnostics.record(.off, "Diagnostic export failed.") }
         }
     }

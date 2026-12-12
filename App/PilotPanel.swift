@@ -9,7 +9,6 @@ struct PilotPanel: View {
     var showsPreviewNotice = true
     #endif
     var onSettings: ((SettingsSection?) -> Void)?
-    var onWelcome: (() -> Void)?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var visible = false
@@ -42,12 +41,8 @@ struct PilotPanel: View {
         .onAppear {
             visible = true
             if model.showAgentControls || controller.integrationsArmed { model.refreshHookSetup() }
-            if !model.onboardingComplete && !model.isPreview { model.showOnboarding = true }
         }
         .onDisappear { visible = false }
-        .onChange(of: model.showOnboarding) { _, value in
-            if value { onWelcome?(); model.showOnboarding = false }
-        }
     }
 
     private var header: some View {
@@ -70,7 +65,7 @@ struct PilotPanel: View {
                 Button("Copy Status") { model.copyStatus() }
                 Button("Check for Updates…") { model.updater?.check() }
                     .disabled(model.updater?.canCheck != true || controller.hasSession)
-                Button("Welcome & Help") { onWelcome?() }
+                Button("Welcome & Help") { model.openWelcome?() }
                 Divider()
                 Button("Quit LidPilot") { NSApp.terminate(nil) }.keyboardShortcut("q")
             } label: {

@@ -16,7 +16,7 @@ import LidPilotRuntime
         #if DEBUG
         Window("LidPilot · UI Preview", id: "ui-preview") {
             if model.isPreview {
-                PilotPanel(model: model, onSettings: { delegate.showSettings(section: $0) }, onWelcome: { delegate.showWelcome() })
+                PilotPanel(model: model, onSettings: { delegate.showSettings(section: $0) })
                     .onAppear { delegate.model = model }
             }
         }
@@ -37,14 +37,18 @@ import LidPilotRuntime
     }
 }
 
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
     weak var model: AppModel?
     private var terminationRequested = false
     private var cleanupConfirmed = false
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
+    private var releasePopover: Task<Void, Never>?
     private var settingsWindow: NSWindow?
     private var welcomeWindow: NSWindow?
+    private var settingsFrame: NSWindow.PersistableFrameDescriptor?
+    private var welcomeFrame: NSWindow.PersistableFrameDescriptor?
+    private var lastSettingsSection: SettingsSection = .general
     private var iconAppearanceObservation: NSKeyValueObservation?
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -74,7 +78,10 @@ import LidPilotRuntime
         if let model, model.isPreview,
            let directory = ProcessInfo.processInfo.environment["LIDPILOT_PREVIEW_CAPTURE_DIR"] {
             Task { @MainActor in
-                do { try await renderPreviewSnapshots(model: model, directory: directory) }
+                do {
+                    try await checkPreviewWindowLifetime()
+                    try await renderPreviewSnapshots(model: model, directory: directory)
+                }
                 catch { FileHandle.standardError.write(Data("Preview export failed: \(error)\n".utf8)) }
                 NSApp.terminate(nil)
             }
@@ -87,13 +94,8 @@ import LidPilotRuntime
         statusItem = item
         item.button?.target = self
         item.button?.action = #selector(togglePanel)
-        let panel = NSPopover()
-        panel.behavior = .transient
-        panel.contentViewController = NSHostingController(rootView: PilotPanel(model: model,
-            onSettings: { [weak self] section in self?.showSettings(section: section) },
-            onWelcome: { [weak self] in self?.showWelcome() }))
-        popover = panel
         model.openPanel = { [weak self] in self?.showPanel() }
+        model.openWelcome = { [weak self] in self?.showWelcome() }
         model.onStatusChange = { [weak self] in self?.refreshMenuBar() }
         refreshMenuBar()
     }
@@ -119,11 +121,46 @@ import LidPilotRuntime
     }
 
     private func showPanel() {
-        guard let popover, let button = statusItem?.button else { return }
-        model?.requestObservation()
+        guard let model, let button = statusItem?.button else { return }
+        guard model.isPreview || model.onboardingComplete else { showWelcome(); return }
+        releasePopover?.cancel()
+        releasePopover = nil
+        model.requestObservation()
+        if popover == nil {
+            let panel = NSPopover()
+            panel.behavior = .transient
+            panel.delegate = self
+            panel.contentViewController = NSHostingController(rootView: PilotPanel(model: model,
+                onSettings: { [weak self] section in self?.showSettings(section: section) }))
+            popover = panel
+        }
+        guard let popover else { return }
         NSApp.activate(ignoringOtherApps: true)
         if !popover.isShown { popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY) }
         popover.contentViewController?.view.window?.makeKey()
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        guard let panel = notification.object as? NSPopover, panel === popover else { return }
+        // Keep quick reopens inexpensive without retaining a hidden SwiftUI tree all day.
+        releasePopover?.cancel()
+        releasePopover = Task { [weak self, weak panel] in
+            do { try await Task.sleep(for: .seconds(4), tolerance: .milliseconds(500)) } catch { return }
+            guard let self, let panel, panel === self.popover, !panel.isShown, !Task.isCancelled else { return }
+            self.popover = nil
+            self.releasePopover = nil
+        }
+    }
+
+    private func auxiliaryWindow(_ title: String, content: NSViewController,
+                                 frame: NSWindow.PersistableFrameDescriptor?) -> NSWindow {
+        let window = NSWindow(contentViewController: content)
+        window.title = title
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        if let frame { window.setFrame(from: frame) } else { window.center() }
+        return window
     }
 
     fileprivate func showSettings(section: SettingsSection? = nil) {
@@ -131,17 +168,18 @@ import LidPilotRuntime
         popover?.performClose(nil)
         model.refreshPermissions()
         model.requestObservation()
-        if settingsWindow == nil {
-            let view = SettingsView(model: model, initialSection: section ?? .general)
-            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = "LidPilot Settings"
-            window.styleMask = [.titled, .closable, .miniaturizable]
-            window.isReleasedWhenClosed = false
-            window.delegate = self
-            window.center()
-            settingsWindow = window
-        } else if let section {
-            settingsWindow?.contentViewController = NSHostingController(rootView: SettingsView(model: model, initialSection: section))
+        if settingsWindow == nil || section != nil {
+            let view = SettingsView(model: model, initialSection: section ?? lastSettingsSection) { [weak self] in
+                self?.lastSettingsSection = $0
+            }
+            let host = NSHostingController(rootView: view)
+            if let settingsWindow {
+                settingsWindow.contentViewController = host
+            } else {
+                let window = auxiliaryWindow("LidPilot Settings", content: host, frame: settingsFrame)
+                window.styleMask.insert(.miniaturizable)
+                settingsWindow = window
+            }
         }
         NSApp.setActivationPolicy(.regular)
         settingsWindow?.makeKeyAndOrderFront(nil)
@@ -153,13 +191,8 @@ import LidPilotRuntime
         popover?.performClose(nil)
         if welcomeWindow == nil {
             let view = WelcomeView(model: model, onDismiss: { [weak self] in self?.welcomeWindow?.close() })
-            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = "Welcome to LidPilot"
-            window.styleMask = [.titled, .closable]
-            window.isReleasedWhenClosed = false
-            window.delegate = self
-            window.center()
-            welcomeWindow = window
+            welcomeWindow = auxiliaryWindow("Welcome to LidPilot", content: NSHostingController(rootView: view),
+                                            frame: welcomeFrame)
         }
         NSApp.setActivationPolicy(.regular)
         welcomeWindow?.makeKeyAndOrderFront(nil)
@@ -173,6 +206,14 @@ import LidPilotRuntime
     }
 
     func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        if window === settingsWindow {
+            settingsFrame = window.frameDescriptor
+            settingsWindow = nil
+        } else if window === welcomeWindow {
+            welcomeFrame = window.frameDescriptor
+            welcomeWindow = nil
+        }
         Task { @MainActor [weak self] in
             guard let self else { return }
             if self.settingsWindow?.isVisible != true && self.welcomeWindow?.isVisible != true {
@@ -180,6 +221,34 @@ import LidPilotRuntime
             }
         }
     }
+
+    #if DEBUG
+    private func checkPreviewWindowLifetime() async throws {
+        guard let model, model.isPreview, popover == nil else {
+            throw RuntimeFailure.unavailable("The menu panel should be created on demand.")
+        }
+        let completed = model.onboardingComplete
+        defer { model.onboardingComplete = completed }
+        model.onboardingComplete = false
+        model.start()
+        showSettings(section: .safety)
+        await Task.yield()
+        weak var settingsHost = settingsWindow?.contentViewController
+        weak var welcomeHost = welcomeWindow?.contentViewController
+        guard settingsHost != nil, welcomeHost != nil, !model.controller.hasSession else {
+            throw RuntimeFailure.unavailable("The auxiliary windows did not open.")
+        }
+        settingsWindow?.close()
+        welcomeWindow?.close()
+        for _ in 0..<100 where settingsHost != nil || welcomeHost != nil {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        guard settingsWindow == nil, welcomeWindow == nil, settingsHost == nil, welcomeHost == nil,
+              lastSettingsSection == .safety else {
+            throw RuntimeFailure.unavailable("Closed windows should release their content and remember the selected section.")
+        }
+    }
+    #endif
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if cleanupConfirmed { return .terminateNow }
