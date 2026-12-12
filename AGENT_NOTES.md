@@ -21,8 +21,10 @@
   keeps quick popover reopens warm. An immediate teardown trial made those
   reopens slower and disabling animation did not eliminate transient memory
   spikes. Start before onboarding routes directly to Welcome even when the
-  panel has never opened. Use weak captures for the Debug lifetime probe
-  across Swift compiler versions.
+  panel has never opened.
+- Hosted Xcode 26.3 rejected the Debug probe's weak-capture closure in
+  `c147093` after local Xcode 27 passed. Use a main-actor weak NSHashTable
+  to track both controllers. The native smoke verified both deallocate.
 - The [resource checks](docs/VERIFICATION.md) cover 209 regular tests, a
   separate 156-test profiling build, CLI and UI smoke, callback and socket
   lifetimes, plus 36 simulated cycles. The final window fixture settled

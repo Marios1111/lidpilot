@@ -10,10 +10,15 @@ passed 156 tests with substantial overlap, plus one Python report test.
 The project generator, static checks, strict ad-hoc signature verification,
 Release fixture exclusion, all 46 native renders and the 65-second CLI
 smoke passed. Window and lease tests used simulated power.
-After switching the Debug-only lifetime check to weak captures, both builds,
-the native smoke and app tests passed again. In the interactive preview,
+In the interactive preview,
 Escape dismissed the report without saving and returned focus to Diagnostics.
 Closing Settings and reopening with Command-comma restored that section.
+
+The [first resource build](https://github.com/Marios1111/lidpilot/actions/runs/48904976958)
+passed the package checks, but Xcode 26.3 rejected a weak capture in the
+Debug-only lifetime probe on `c147093`. Local Xcode 27 accepted it. The
+follow-up uses a weak `NSHashTable` on the main actor. The same native check
+confirmed that both controllers existed before closing and released afterward.
 
 | Matched local check | Before | After |
 |---|---:|---:|
