@@ -240,9 +240,7 @@ h3{
 }
 .product-window img{
   width:100%;
-  height:auto;
-  min-height:410px;
-  object-fit:cover
+  height:auto
 }
 .stage-word{
   position:absolute;
@@ -637,12 +635,19 @@ details[open] summary::after{
     border:1px solid #354050
   }
 }
+@media(max-width:900px){
+  .stage-word{
+    display:none
+  }
+}
+@media(max-width:740px){
+  .stage-tag{
+    display:none
+  }
+}
 @media(max-width:850px){
   .shell{
     padding-inline:25px
-  }
-  .stage-word{
-    display:none
   }
   .stage-tag{
     left:1%;
@@ -724,9 +729,6 @@ details[open] summary::after{
   .product-window{
     width:min(325px,94%);
     rotate:0deg
-  }
-  .stage-tag{
-    display:none
   }
   .mode-picker{
     width:100%;

@@ -6,8 +6,10 @@
   CI and public asset checks passed. RC1 was removed with preferences
   retained. The owner installed Homebrew 2.0.4 build 24.
 - The GitHub README uses the native product-follow-lid preview from the
-  same panel source as v2.0.4. Keep README captures separate from the
-  website's fixed-size images. See release-private/2.0.4-24/ROLLOUT.md.
+  same panel source as v2.0.4. The website now uses matching native
+  captures for all three modes and Off. Preserve natural aspect ratios.
+  Checked mode switching at 320–1440 px with and without reduced motion.
+  The film and signed feeds are separate. See release-private/2.0.4-24/ROLLOUT.md.
 
 ## 2026-12-24 — 2.0.4 preparation
 
