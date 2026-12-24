@@ -1,5 +1,40 @@
 # LidPilot verification
 
+## Attended RC1 and limited stable preparation sign-off · December 24, 2026
+
+Marios approved private installation after the initial packaging record below.
+Build 22 and its signed helper reported Off, lid open, no lease, ownership,
+recovery, tasks or assertions and SleepDisabled 0. Disabled login launch,
+removed the helper through Settings, quit normally and swapped in the verified
+RC1. Installed bytes matched the signed export. Gatekeeper accepted it.
+Restored Launch at login and completed the build 23 app/helper handshake.
+The retained Homebrew 2.0.3 receipt points to the manually replaced app.
+
+- In the signed app, the original linked Codex file read successfully. Used
+  Choose Config Folder with an isolated home, cancelled once, connected and
+  checked Hooks installed. With explicit approval on battery, armed Agent
+  Tasks and ran the generated signed CLI commands with synthetic 0.154.0
+  UserPromptSubmit and Stop events. The helper acquired one lease and
+  released it after Stop. Both replies were neutral. Settings showed receipt.
+  Disarmed, removed fixture handlers and verified link and unrelated JSON.
+  Restored the original folder. No managed hook or trust changes.
+- In a separately approved two-minute Follow Lid session via the installed
+  CLI, the owner closed and reopened the lid. Battery, no external display,
+  nominal thermal state, existing lock prevention enabled. Observations from
+  20:14:24 to 20:15:02 EET included 31 closed readings with a live lease.
+  Maximum interval across 50 samples was 1.315 seconds rounded up. Owner
+  reported normal brightness on return. Physical panel power was unmeasured.
+  Stopped after reopening. At 20:15:18 the app and helper reported Off, no
+  assertions, tasks, lease, ownership or recovery. SleepDisabled was 0.
+  Only Sparkle's last-check timestamp differed among non-NS defaults.
+- Marios signed off on this MacBook Air scope for **local stable preparation**
+  only. Stable manifest approval refers to that scope. AC transitions,
+  watchdog/crash, provider delivery, other displays, accessibility, actual
+  updates and Homebrew replacement remain open. No publication approval.
+  Keep RC1 installed until the requested post-release cleanup. Follow
+  [Homebrew cleanup](HOMEBREW.md) and preserve preferences and rollback ZIPs.
+  Marios will install the released cask himself.
+
 ## Private 2.0.4 RC1 · December 24, 2026
 
 Build 23 was packaged from clean local `d59e62dd9135ad8349868c213c56fa9939c572c6`

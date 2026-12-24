@@ -6,7 +6,12 @@
   owned in-home hooks link here. Settings confirms the target before an edit.
   Keep CLI writes fail-closed and all hook changes blocked during sessions.
 - RC1 build 23 uses the RC feed. Keep the stable build 21 distribution and
-  private build 22 rollback intact. No publication or installation authorized.
+  private build 22 rollback intact. RC1 d59e62d subsequently installed with
+  approval. Signed helper, isolated synthetic Codex and attended battery
+  Follow Lid checks passed. Marios approved local stable build 24 preparation
+  for that scope. No publication yet. After actual release, remove the
+  registered RC safely for Marios to install via Homebrew himself. Existing
+  cask receipt is 2.0.3. Preserve preferences and the signed rollback ZIPs.
   See [verification](docs/VERIFICATION.md) for gates.
 
 ## 2026-12-12 — Memory and lifetime follow-up
