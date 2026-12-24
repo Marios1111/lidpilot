@@ -12,7 +12,7 @@ Mac menu-bar app.
 
 [Website](https://lidpilot.app/) · [Downloads](https://github.com/Marios1111/lidpilot/releases) · [Support](https://github.com/Marios1111/lidpilot/issues) · [MIT license](LICENSE)
 
-<p align="center"><img src="website/assets/follow-lid.png" alt="LidPilot's native panel showing Follow Lid, mode cards and a one-hour timer" width="370"></p>
+<p align="center"><img src="docs/images/lidpilot-2.0.4.png" alt="LidPilot 2.0.4 with Follow Lid active for one hour, Prevent automatic lock and Agent Tasks" width="370"></p>
 
 ## Get LidPilot
 

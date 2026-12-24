@@ -1,5 +1,14 @@
 # LidPilot continuity
 
+## 2026-12-24 — 2.0.4 publication and README
+
+- Published v2.0.4 at 9f42608, Pages from d2a624b and tap 04e46f9.
+  CI and public asset checks passed. RC1 was removed with preferences
+  retained. The owner installed Homebrew 2.0.4 build 24.
+- The GitHub README uses the native product-follow-lid preview from the
+  same panel source as v2.0.4. Keep README captures separate from the
+  website's fixed-size images. See release-private/2.0.4-24/ROLLOUT.md.
+
 ## 2026-12-24 — 2.0.4 preparation
 
 - Installed 22 matches the archived 2643f7b build. Codex 0.154.0 uses an
