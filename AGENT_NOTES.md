@@ -12,6 +12,9 @@
   for that scope. No publication yet. After actual release, remove the
   registered RC safely for Marios to install via Homebrew himself. Existing
   cask receipt is 2.0.3. Preserve preferences and the signed rollback ZIPs.
+  Stable 24 source 9f42608 signed and notarized after explicit approval.
+  Private files, cask and handoff in release-private/2.0.4-24/. Publication
+  metadata follows the source locally. RC1 was active again after testing.
   See [verification](docs/VERIFICATION.md) for gates.
 
 ## 2026-12-12 — Memory and lifetime follow-up

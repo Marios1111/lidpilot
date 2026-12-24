@@ -1,5 +1,25 @@
 # LidPilot verification
 
+## Stable 2.0.4 build 24 · local preparation only · December 24, 2026
+
+Proposed tag source `9f4260849150e2382712327d49144ae96294122f`.
+No app, runtime, CLI, core or helper source drift from tested RC1. The stable
+build and signed feed differ. The app and DMG received separate Apple
+acceptances and staples. Gatekeeper accepted both. Mounted DMG and extracted
+Sparkle ZIP matched the signed export. Verified stable feed and key, required
+signatures, exclusion of Debug and profiling markers, signed notes, appcast
+and ZIP, the four manifest digests and the exact versioned asset URLs.
+
+Local Pages rehearsal used the repository validator with all five GitHub URLs
+mapped to local artifacts. Chrome verified the download destination, FAQ
+and horizontal fit at 320, 390, 768 and 1440 px. Generated cask passed Ruby
+syntax and differed from tap cea48b0 only in version, URL and SHA-256.
+Historical RC feed unchanged. The previous stable files are preserved in Git
+and in the private package. See `release-private/2.0.4-24/ROLLOUT.md` and
+`SHA256SUMS`. No public change, tag, stable install or live 2.0.4 verification.
+Build 23 remains installed. A later active session was observed after test
+cleanup and was left untouched. Recheck Off before any removal.
+
 ## Attended RC1 and limited stable preparation sign-off · December 24, 2026
 
 Marios approved private installation after the initial packaging record below.
