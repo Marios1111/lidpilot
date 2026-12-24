@@ -333,12 +333,12 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         }
     }
     func chooseHookConfig(_ source: WorkloadSource) {
-        guard !isPreview else { return }
+        guard !isPreview, !controller.integrationsArmed, !controller.updateBarrier else { return }
         let panel = NSOpenPanel()
         panel.title = "Choose the \(source == .codex ? "Codex" : "Claude Code") configuration folder"
         panel.canChooseDirectories = true; panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        guard panel.runModal() == .OK, !controller.integrationsArmed, !controller.updateBarrier, let folder = panel.url else { return }
         let url = folder.appendingPathComponent(source == .codex ? "hooks.json" : "settings.json")
         defaults.set(url.path, forKey: "hookConfig.\(source.rawValue)")
         agentSetupMessage = nil
@@ -349,8 +349,19 @@ enum DurationChoice: String, CaseIterable, Identifiable {
               let version = HookSignal.versions[source] else { return }
         do {
             guard FileManager.default.isExecutableFile(atPath: hookExecutable.path) else { throw ControlError.unavailable }
-            try CLIFileOperations.configureHooks(at: hookConfigURL(source), source: source, version: version,
-                executable: hookExecutable, install: install)
+            let config = hookConfigURL(source)
+            let target = try CLIFileOperations.linkedConfiguration(at: config, source: source)
+            if let target {
+                let alert = NSAlert()
+                alert.messageText = "Edit the linked Codex configuration?"
+                alert.informativeText = "hooks.json points to \(target.path)\n\nLidPilot will update its hooks in this file and keep the link. A tool that manages this file may overwrite the change."
+                alert.addButton(withTitle: "Cancel")
+                alert.addButton(withTitle: install ? "Update Hooks" : "Remove Hooks")
+                guard alert.runModal() == .alertSecondButtonReturn, config == hookConfigURL(source),
+                      !controller.integrationsArmed, !controller.hasSession, !controller.updateBarrier else { return }
+            }
+            try CLIFileOperations.configureHooks(at: config, source: source, version: version,
+                executable: hookExecutable, install: install, confirmedTarget: target)
             if install { cliEnabled = true }
             agentSetupMessage = install
                 ? "Connection installed. Review the hooks in your agent, then turn on Agent Tasks and start a new local turn."

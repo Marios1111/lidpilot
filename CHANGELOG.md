@@ -5,6 +5,19 @@ on September 27, 2026; earlier RC sections retain their original checkpoint cont
 
 ## Unreleased
 
+## 2.0.4
+
+- Agent Tasks can connect to a linked Codex hooks file inside your Codex
+  folder. Review the destination before saving. LidPilot keeps the link and
+  your other hooks in place. Review the new hooks in Codex before starting a turn.
+- You can choose a configuration folder during a manual session. Settings
+  explains when you can change hooks and why a connection is locked.
+- Overlapping sessions keep their own deadlines. Status now distinguishes
+  active protection from pending requests and saved preferences.
+- Improved keyboard navigation, contrast and recovery guidance. Closed
+  windows and report previews release memory after use.
+- Tightened helper safety checks, update cleanup and diagnostic redaction.
+
 ## 2.0.3
 
 Released November 12, 2026 — build 21.

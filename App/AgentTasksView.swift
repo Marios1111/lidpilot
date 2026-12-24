@@ -145,6 +145,12 @@ struct AgentTasksSettings: View {
             Text("No event received in this monitoring period.").font(.caption).foregroundStyle(.supportingText)
         }
         if let error = model.hookSetupErrors[source] { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
+        if configurationLocked {
+            Text(model.controller.updateBarrier ? "Wait for the update to finish before changing connections."
+                 : model.controller.integrationsArmed ? "Turn off Agent Tasks and finish active sessions before changing connections."
+                 : "You can choose a folder now. Finish the active session before changing hooks.")
+                .font(.caption).foregroundStyle(.supportingText)
+        }
         HStack {
             if installation == .installed && !model.cliEnabled {
                 Button("Enable Local Connection") { model.cliEnabled = true }
@@ -153,7 +159,7 @@ struct AgentTasksSettings: View {
             if installation != .missing {
                 Button("Remove Connection") { model.configureAgent(source, install: false) }
             }
-        }.disabled(configurationLocked || model.isPreview)
+        }.disabled(configurationLocked || model.isPreview || model.hookSetupErrors[source] != nil)
         Text("Connecting adds hooks and lets local programs running as you control LidPilot. Other hooks stay unchanged.")
             .font(.caption).foregroundStyle(.supportingText)
         if source == .codex {
@@ -168,7 +174,8 @@ struct AgentTasksSettings: View {
         DisclosureGroup("Configuration & compatibility") {
             Text((model.hookConfigURL(source).path as NSString).abbreviatingWithTildeInPath)
                 .font(.caption.monospaced()).textSelection(.enabled)
-            Button("Choose Config Folder…") { model.chooseHookConfig(source) }.disabled(configurationLocked || model.isPreview)
+            Button("Choose Config Folder…") { model.chooseHookConfig(source) }
+                .disabled(model.controller.integrationsArmed || model.controller.updateBarrier || model.isPreview)
             Text("Experimental · \(source.agentTitle) adapter \(HookSignal.versions[source] ?? "unknown"). Local tasks only; cloud and remote tasks are not monitored. Prompts and transcripts are never stored.")
                 .font(.caption).foregroundStyle(.supportingText)
             if source == .codex {

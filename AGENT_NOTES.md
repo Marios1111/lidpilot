@@ -1,5 +1,14 @@
 # LidPilot continuity
 
+## 2026-12-24 — 2.0.4 preparation
+
+- Installed 22 matches the archived 2643f7b build. Codex 0.154.0 uses an
+  owned in-home hooks link here. Settings confirms the target before an edit.
+  Keep CLI writes fail-closed and all hook changes blocked during sessions.
+- RC1 build 23 uses the RC feed. Keep the stable build 21 distribution and
+  private build 22 rollback intact. No publication or installation authorized.
+  See [verification](docs/VERIFICATION.md) for gates.
+
 ## 2026-12-12 — Memory and lifetime follow-up
 
 - The [hosted check for `859c0a2`](https://github.com/Marios1111/lidpilot/actions/runs/48901476756)

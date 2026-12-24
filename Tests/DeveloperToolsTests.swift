@@ -96,6 +96,35 @@ struct DeveloperToolsTests {
         }
     }
 
+    @Test func managedCodexLinkRequiresConfirmedLocalTargetAndPreservesHandlers() throws {
+        let home = URL(fileURLWithPath: "/private/tmp/LP-\(UUID())", isDirectory: true)
+        let folder = home.appendingPathComponent("managed/hooks", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let config = home.appendingPathComponent("hooks.json")
+        let file = folder.appendingPathComponent("codex-hooks.json")
+        let executable = URL(fileURLWithPath: "/bin/echo")
+        let prior = Data(#"{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"other"}]}]}}"#.utf8)
+        try CLIFileOperations.export(prior, to: file)
+        try FileManager.default.createSymbolicLink(at: config, withDestinationURL: file)
+        func change(_ install: Bool, _ target: URL?) throws {
+            try CLIFileOperations.configureHooks(at: config, source: .codex, version: "0.154.0",
+                executable: executable, install: install, confirmedTarget: target)
+        }
+        #expect(try CLIFileOperations.hookInstallation(at: config, source: .codex, executable: executable) == .missing)
+        #expect(throws: ControlError.unsafePath) { try change(true, nil) }
+        try change(true, file)
+        #expect(try CLIFileOperations.hookInstallation(at: config, source: .codex, executable: executable) == .installed)
+        try change(false, file)
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: config.path) == file.path)
+        #expect(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? NSDictionary == JSONSerialization.jsonObject(with: prior) as? NSDictionary)
+        try FileManager.default.setAttributes([.posixPermissions: 0o777], ofItemAtPath: folder.path)
+        #expect(throws: ControlError.unsafePath) { try change(true, file) }
+        try FileManager.default.removeItem(at: config)
+        try FileManager.default.createSymbolicLink(at: config, withDestinationURL: home.deletingLastPathComponent().appendingPathComponent("outside.json"))
+        #expect(throws: ControlError.unsafePath) { try change(true, file) }
+    }
+
     @Test func oversizedHookUpdatePreservesTheOriginalReadableConfiguration() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("lidpilot-hooks-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])

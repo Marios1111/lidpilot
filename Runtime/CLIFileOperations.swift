@@ -4,6 +4,7 @@ import LidPilotCore
 
 public enum CLIFileOperations {
     public static func hookInstallation(at url: URL, source: WorkloadSource, executable: URL) throws -> HookConfiguration.Installation {
+        let url = try linkedConfiguration(at: url, source: source) ?? url
         var info = stat()
         guard lstat(url.path, &info) == 0 else {
             if errno == ENOENT { return .missing }
@@ -11,6 +12,43 @@ public enum CLIFileOperations {
         }
         return try HookConfiguration.installation(readHooks(at: url, expected: info), source: source,
             executable: executable.resolvingSymlinksInPath().path)
+    }
+
+    // Accept one owned link to an existing JSON file inside this Codex home.
+    // Never resolve a chain or let another user redirect any path component.
+    public static func linkedConfiguration(at url: URL, source: WorkloadSource) throws -> URL? {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else {
+            if errno == ENOENT { return nil }
+            throw ControlError.unsafePath
+        }
+        guard info.st_mode & S_IFMT == S_IFLNK else { return nil }
+        let root = url.deletingLastPathComponent()
+        guard source == .codex, url.lastPathComponent == "hooks.json", info.st_uid == getuid(),
+              info.st_nlink == 1, isCanonical(root) else { throw ControlError.unsafePath }
+        let path = try FileManager.default.destinationOfSymbolicLink(atPath: url.path)
+        let target = URL(fileURLWithPath: path, isDirectory: false, relativeTo: root).absoluteURL
+        guard target.path.hasPrefix(root.path + "/"), target.pathExtension == "json",
+              !path.split(separator: "/").contains(".."), isCanonical(target)
+        else { throw ControlError.unsafePath }
+        var directory = target.deletingLastPathComponent()
+        while true {
+            guard lstat(directory.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR,
+                  info.st_uid == getuid(), info.st_mode & 0o022 == 0 else { throw ControlError.unsafePath }
+            if directory.path == root.path { break }
+            directory.deleteLastPathComponent()
+        }
+        var referred = stat()
+        guard lstat(target.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              stat(url.path, &referred) == 0, referred.st_ino == info.st_ino, referred.st_dev == info.st_dev
+        else { throw ControlError.unsafePath }
+        return target
+    }
+
+    private static func isCanonical(_ url: URL) -> Bool {
+        guard let resolved = realpath(url.path, nil) else { return false }
+        defer { free(resolved) }
+        return String(cString: resolved) == url.path
     }
 
     private static func readHooks(at url: URL, expected: stat) throws -> Data {
@@ -50,13 +88,18 @@ public enum CLIFileOperations {
         }
     }
 
-    public static func configureHooks(at url: URL, source: WorkloadSource, version: String, executable: URL, install: Bool) throws {
+    public static func configureHooks(at url: URL, source: WorkloadSource, version: String, executable: URL, install: Bool,
+                                      confirmedTarget: URL? = nil) throws {
+        let config = url
+        guard try linkedConfiguration(at: config, source: source) == confirmedTarget else { throw ControlError.unsafePath }
+        let url = confirmedTarget ?? config
         let parent = url.deletingLastPathComponent()
         var directory = stat()
         guard lstat(parent.path, &directory) == 0, directory.st_mode & S_IFMT == S_IFDIR,
               directory.st_uid == getuid(), directory.st_mode & 0o022 == 0 else { throw ControlError.unsafePath }
         var original = stat()
         let exists = lstat(url.path, &original) == 0
+        guard exists || (errno == ENOENT && confirmedTarget == nil) else { throw ControlError.unsafePath }
         var prior: Data?
         if exists {
             prior = try readHooks(at: url, expected: original)
@@ -68,7 +111,8 @@ public enum CLIFileOperations {
         defer { unlink(temporary.path) }
         var current = stat()
         if exists {
-            guard lstat(url.path, &current) == 0, current.st_ino == original.st_ino, current.st_dev == original.st_dev,
+            guard try linkedConfiguration(at: config, source: source) == confirmedTarget,
+                  lstat(url.path, &current) == 0, current.st_ino == original.st_ino, current.st_dev == original.st_dev,
                   try readHooks(at: url, expected: current) == prior else { throw ControlError.busy }
             guard rename(temporary.path, url.path) == 0 else { throw ControlError.unsafePath }
         } else {

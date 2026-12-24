@@ -88,7 +88,17 @@ agent versions or the desktop app expose the same payloads.
    and enables the existing same-user local control connection. No `PATH`, shell
    profile, CLI symlink, agent permission, or trust setting is changed. Existing
    hooks are preserved. For a custom `CODEX_HOME`, choose its folder under
-   **Configuration & compatibility** before connecting.
+   **Configuration & compatibility** before connecting. A manual session lets
+   you choose the folder. Finish sessions and turn off Agent Tasks before
+   editing hooks. Wait for any update to finish.
+
+   If `hooks.json` links directly to an existing JSON file inside that folder,
+   Settings asks you to confirm the destination. Check that you control it
+   and that its manager allows local changes. A manager update may undo the
+   connection. Use **Refresh** to check. The link and target must be yours,
+   with no extra links, writable group/other permissions on the target or
+   intervening directories, or linked directories. The CLI declines linked
+   edits because it cannot confirm the destination.
 3. Review and trust the hooks in Codex. New or changed non-managed hooks do not
    run until Codex trusts them. If the desktop build has no hook-review UI, the
    documented `/hooks` browser in Codex CLI can review the same configuration.
