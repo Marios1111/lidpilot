@@ -546,17 +546,30 @@ video{
   justify-content:space-between;
   line-height:1.5
 }
-.faq-list summary::-webkit-details-marker{
+.transcript summary{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  list-style:none
+}
+summary::-webkit-details-marker{
   display:none
 }
-.faq-list summary:after{
-  content:'+';
-  font-size:19px;
-  color:var(--muted);
-  font-weight:400
+summary::after{
+  content:"";
+  flex:none;
+  width:7px;
+  height:7px;
+  margin:4px 4px 0 0;
+  border:solid currentColor;
+  border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg)
 }
-.faq-list details[open] summary:after{
-  content:'−'
+details[open] summary::after{
+  transform:translateY(3px) rotate(225deg)
+}
+@media (prefers-reduced-motion:no-preference){
+  summary::after{transition:transform .16s ease}
 }
 .faq-list p{
   color:var(--muted);

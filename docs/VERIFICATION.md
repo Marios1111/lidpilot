@@ -1,5 +1,38 @@
 # LidPilot verification
 
+## Private 2.0.4 RC1 · December 24, 2026
+
+Build 23 was packaged from clean local `d59e62dd9135ad8349868c213c56fa9939c572c6`
+with Sparkle 2.10.0. The installed 2.0.3 build 22 matched the December 16
+archive file for file, including links. Both passed strict deep signing checks.
+The installation and preparation receipts identify `2643f7b` with build 22
+overridden, and its app CDHash matched. This is separate from public build 21.
+
+The 0.154.0 Codex hooks file is an owned link. The prior regular-file check
+rejected it before JSON parsing. The RC reader reported missing handlers on
+the actual configuration, read-only. Link confirmation, install, removal and
+refusal checks used fixtures. A first sandbox run failed on test sockets,
+temporary defaults and a path comparison. POSIX realpath fixed Foundation's
+/private/tmp alias handling. Standard local runs passed 153 Runtime, 34 Core
+and 23 app tests. Profiling passed 157 overlapping tests and one report test.
+Static checks, project generation, 46 Debug renders and the mock app/CLI
+event smoke passed. An extra disposable Debug render showed the active
+Follow Lid lock explanation. Preview controls do not edit real settings.
+
+Apple accepted the app and DMG. Strict signing, stapling, Gatekeeper, mounted
+DMG and extracted ZIP comparisons, Sparkle signatures, all four manifest
+hashes and the private RC Pages check passed. The stable Pages validator
+verified the existing 2.0.3 public bytes. Headless Chrome checked both local
+sites at 320, 390, 768 and 1440 px, including FAQ and download destinations.
+The stable-only cask generator rejected the RC as expected.
+
+Local artifacts, signed metadata, checksums, screenshots, stable preparation
+patch and rollout instructions are in `release-private/2.0.4-rc.1-23/`.
+No install, real hook edit, provider trust change, push, tag or publication.
+Signed helper operation, attended agent delivery, physical lid/power,
+accessibility, signed upgrade and Homebrew replacement remain pending.
+Build 23 targets the RC feed. Stable requires fresh packaging after sign-off.
+
 ## Resource and lifetime review on dev — December 12, 2026
 
 The [previous CI run](https://github.com/Marios1111/lidpilot/actions/runs/48901476756)
