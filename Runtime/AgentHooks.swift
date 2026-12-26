@@ -163,7 +163,7 @@ public enum HookConfiguration {
                 let ours = entries.filter { isOurs($0, source: source) }
                 ownedCount += ours.count
                 found = found || !ours.isEmpty
-                if (group["matcher"] == nil || (group["matcher"] as? String) == ""),
+                if matchesAll(group),
                    ours.contains(where: { $0["command"] as? String == expected }) { matches = true }
             }
             complete = complete && matches && ownedCount == 1
@@ -176,11 +176,19 @@ public enum HookConfiguration {
         return "\(quoted) hook \(source.rawValue) --adapter-version \(version)\(marker)"
     }
 
+    private static func matchesAll(_ group: [String: Any]) -> Bool {
+        group["matcher"] == nil || (group["matcher"] as? String) == ""
+    }
+
+    private static func validPath(_ path: String) -> Bool {
+        path.hasPrefix("/") && !path.contains("\n") && !path.contains("\r") && !path.contains("\0")
+    }
+
     /// Returns replacement bytes so callers can preview/test edits and perform a
     /// guarded atomic save. Unrelated hook handlers and all other keys survive.
     public static func updated(_ data: Data?, source: WorkloadSource, version: String, executable: String, install: Bool) throws -> Data {
-        guard HookSignal.versions[source] == version, executable.hasPrefix("/"), !executable.contains("\n"),
-              !executable.contains("\r"), !executable.contains("\0"), (data?.count ?? 0) <= maximumBytes else { throw ControlError.invalid }
+        guard HookSignal.versions[source] == version, validPath(executable),
+              (data?.count ?? 0) <= maximumBytes else { throw ControlError.invalid }
         var document: [String: Any]
         if let data {
             guard let decoded = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw ControlError.invalid }
@@ -189,18 +197,32 @@ public enum HookConfiguration {
         if let existing = document["hooks"], !(existing is [String: Any]) { throw ControlError.invalid }
         var hooks = document["hooks"] as? [String: Any] ?? [:]
         let command = command(source: source, version: version, executable: executable)
+        var changed = false
         for name in HookSignal.events(for: source) {
             if let existing = hooks[name], !(existing is [[String: Any]]) { throw ControlError.invalid }
-            var groups = hooks[name] as? [[String: Any]] ?? []
-            groups = try groups.compactMap { group in
+            let existing = hooks[name] as? [[String: Any]] ?? []
+            var installed = false
+            var groups = try existing.compactMap { group -> [String: Any]? in
                 guard let entries = group["hooks"] as? [[String: Any]] else { throw ControlError.invalid }
-                let retained = entries.filter { !isOurs($0, source: source) }
-                if retained.isEmpty { return nil }
+                let retained = entries.filter { handler in
+                    guard isOurs(handler, source: source) else { return true }
+                    guard install, !installed, matchesAll(group), handler["command"] as? String == command else { return false }
+                    installed = true
+                    return true
+                }
+                guard retained.count != entries.count else { return group }
+                changed = true
+                if retained.isEmpty && group.count == 1 { return nil }
                 var updated = group; updated["hooks"] = retained; return updated
             }
-            if install { groups.append(["hooks": [["type": "command", "command": command, "timeout": 2]]]) }
+            if install && !installed {
+                groups.append(["hooks": [["type": "command", "command": command, "timeout": 2]]])
+                changed = true
+            }
+            if groups.isEmpty && existing.isEmpty { continue }
             if groups.isEmpty { hooks.removeValue(forKey: name) } else { hooks[name] = groups }
         }
+        if !changed, let data { return data }
         if hooks.isEmpty { document.removeValue(forKey: "hooks") } else { document["hooks"] = hooks }
         let replacement = try JSONSerialization.data(withJSONObject: document, options: [.prettyPrinted, .sortedKeys])
         // Keep every published configuration within the repair and removal reader's bound.
@@ -209,7 +231,15 @@ public enum HookConfiguration {
     }
 
     private static func isOurs(_ handler: [String: Any], source: WorkloadSource) -> Bool {
-        guard handler["type"] as? String == "command", let command = handler["command"] as? String else { return false }
-        return command.hasSuffix(marker) && command.contains(" hook \(source.rawValue) --adapter-version ")
+        // Only accept the exact shell quoting we generate, including older app locations
+        // and adapter versions. A wrapper or another command can mention the marker.
+        guard handler["type"] as? String == "command", let raw = handler["command"] as? String,
+              raw.hasPrefix("'/"), raw.hasSuffix(marker),
+              let invocation = raw.range(of: "' hook \(source.rawValue) --adapter-version ", options: .backwards)
+        else { return false }
+        let version = raw[invocation.upperBound...].dropLast(marker.count)
+        guard version.wholeMatch(of: /[0-9]+\.[0-9]+\.[0-9]+/) != nil else { return false }
+        let path = raw[..<invocation.lowerBound].dropFirst().replacingOccurrences(of: "'\\''", with: "'")
+        return validPath(path) && raw == command(source: source, version: String(version), executable: path)
     }
 }

@@ -52,6 +52,48 @@ struct DeveloperToolsTests {
         #expect(String(decoding: first, as: UTF8.self).contains("my-existing-hook"))
     }
 
+    @Test func hookEditsPreserveEmptyGroupsAndCommandsThatOnlyMentionTheMarker() throws {
+        let original = Data(#"""
+        {"hooks":{"Stop":[
+          {"matcher":"future","hooks":[]},
+          {"hooks":[
+            {"type":"command","command":"echo hook codex --adapter-version 0.154.0 # lidpilot-hook-v1"},
+            {"type":"command","command":"'/bin/echo' 'other' hook codex --adapter-version 0.154.0 # lidpilot-hook-v1"},
+            {"type":"command","command":"'/bin/echo' hook codex --adapter-version 0.154.0 && other # lidpilot-hook-v1"}
+          ]}
+        ]}}
+        """#.utf8)
+        let path = "/Applications/It's Sam's.app/Contents/MacOS/lidpilot-cli"
+        #expect(try HookConfiguration.installation(original, source: .codex, executable: path) == .missing)
+        let installed = try HookConfiguration.updated(original, source: .codex, version: "0.154.0", executable: path, install: true)
+        #expect(try HookConfiguration.installation(installed, source: .codex, executable: path) == .installed)
+        let removed = try HookConfiguration.updated(installed, source: .codex, version: "0.154.0", executable: "/moved/lidpilot", install: false)
+        #expect(try JSONSerialization.jsonObject(with: removed) as? NSDictionary == JSONSerialization.jsonObject(with: original) as? NSDictionary)
+    }
+
+    @Test func repeatedHookEditsLeaveExistingBytesAndFileIdentityAlone() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("lidpilot-no-op-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("hooks.json"), executable = URL(fileURLWithPath: "/bin/echo")
+        func change(_ install: Bool) throws {
+            try CLIFileOperations.configureHooks(at: url, source: .codex, version: "0.154.0", executable: executable, install: install)
+        }
+        try change(false)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+        for install in [true, false] {
+            try change(install)
+            let data = try Data(contentsOf: url) + Data("\n\n".utf8)
+            try data.write(to: url)
+            var before = stat(), after = stat()
+            try #require(lstat(url.path, &before) == 0)
+            try change(install)
+            try #require(lstat(url.path, &after) == 0)
+            #expect(before.st_ino == after.st_ino)
+            #expect(try Data(contentsOf: url) == data)
+        }
+    }
+
     @Test func hookInstallationDistinguishesMissingCompletePartialAndDifferentApp() throws {
         let executable = "/Applications/LidPilot.app/Contents/MacOS/lidpilot-cli"
         #expect(try HookConfiguration.installation(nil, source: .codex, executable: executable) == .missing)

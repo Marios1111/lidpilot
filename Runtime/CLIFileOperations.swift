@@ -106,6 +106,7 @@ public enum CLIFileOperations {
         }
         let replacement = try HookConfiguration.updated(prior, source: source, version: version,
             executable: executable.resolvingSymlinksInPath().path, install: install)
+        guard install || exists, replacement != prior else { return }
         let temporary = parent.appendingPathComponent(".lidpilot-hooks-\(UUID().uuidString)")
         try export(replacement, to: temporary)
         defer { unlink(temporary.path) }
