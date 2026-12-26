@@ -539,8 +539,10 @@ public enum SessionPhase: String, Codable, Sendable {
         !hasSession && !integrationsArmed && !updateBarrier && (phase == .off || phase == .paused)
     }
 
-    public func beginUpdate() async throws {
-        guard canBeginUpdate else {
+    public func beginUpdate(retryingInterruptedUpdate: Bool = false) async throws {
+        let retry = retryingInterruptedUpdate && updateBarrier && !hasSession && !integrationsArmed &&
+            (phase == .updating || phase == .off)
+        guard canBeginUpdate || retry else {
             throw RuntimeFailure.unavailable("Turn LidPilot Off before installing an update.")
         }
         updateBarrier = true
@@ -555,7 +557,11 @@ public enum SessionPhase: String, Codable, Sendable {
                 }
             } catch { failure = error }
         }
-        if let failure { endUpdate(error: failure.localizedDescription); throw failure }
+        if let failure {
+            if retry { holdInterruptedUpdate() }
+            else { endUpdate(error: failure.localizedDescription) }
+            throw failure
+        }
     }
 
     /// Called synchronously during launch before Sparkle or user actions can run.

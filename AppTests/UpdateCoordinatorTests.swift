@@ -229,6 +229,42 @@ import LidPilotRuntime
         XCTAssertEqual(fixture.updater.checkCount, 0)
     }
 
+    func testInterruptedUpdateKeepsBarrierAfterFailedRetryUntilARealCycleFinishes() async throws {
+        let lid = TestUpdateLid()
+        let fixture = try makeFixture(build: "100", pendingBuild: "100", restoreHelper: true,
+                                      lidIsOpen: { lid.isOpen })
+        defer { fixture.cleanupDefaults() }
+        await fixture.coordinator.reconcilePreviousUpdateForTesting()
+        XCTAssertTrue(fixture.coordinator.canCheck)
+        XCTAssertThrowsError(try fixture.coordinator.authorizeUpdateCheckForTesting(.updatesInBackground))
+
+        lid.isOpen = false
+        fixture.coordinator.check()
+        let failed = await waitUntil { !fixture.coordinator.isBusy }
+        XCTAssertTrue(failed)
+        XCTAssertEqual(fixture.updater.checkCount, 0)
+        XCTAssertTrue(fixture.model.controller.updateBarrier)
+        XCTAssertFalse(fixture.model.controller.canStart)
+        XCTAssertFalse(fixture.coordinator.canTerminate)
+        XCTAssertEqual(fixture.model.offEventCount, 0)
+        XCTAssertEqual(fixture.helper.registerCount, 0)
+        XCTAssertEqual(fixture.defaults.string(forKey: "updatePendingBuild"), "100")
+        XCTAssertTrue(fixture.defaults.bool(forKey: "updateRestoreHelper"))
+
+        lid.isOpen = true
+        fixture.coordinator.check()
+        let resumed = await waitUntil { fixture.updater.checkCount == 1 }
+        XCTAssertTrue(resumed)
+        XCTAssertNoThrow(try fixture.coordinator.authorizeUpdateCheckForTesting(.updates))
+        XCTAssertTrue(fixture.model.controller.updateBarrier)
+        fixture.coordinator.finishUpdateCycleForTesting(error: nil)
+        await fixture.coordinator.waitForUpdateCycleCleanupForTesting()
+        XCTAssertFalse(fixture.model.controller.updateBarrier)
+        XCTAssertTrue(fixture.model.controller.canStart)
+        XCTAssertEqual(fixture.helper.registerCount, 1)
+        XCTAssertNil(fixture.defaults.object(forKey: "updatePendingBuild"))
+    }
+
     func testOlderBuildRestoresHelperAndClearsPersistedMarkers() async throws {
         let fixture = try makeFixture(build: "100", pendingBuild: "99", restoreHelper: true,
                                      helperStatus: .notRegistered, registrationResult: .enabled)

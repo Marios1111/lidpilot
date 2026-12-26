@@ -269,7 +269,8 @@ extension AppModel: UpdateCoordinatorModel {
         if controller.hasSession { return "Turn LidPilot Off before checking for updates." }
         if controller.integrationsArmed { return "Turn off Agent Tasks before checking for updates." }
         if controller.canBeginUpdate { return nil }
-        if allowRetry, controller.updateBarrier, defaults.string(forKey: "updatePendingBuild") == build {
+        if allowRetry, controller.updateBarrier, controller.phase == .updating || controller.phase == .off,
+           defaults.string(forKey: "updatePendingBuild") == build {
             return nil
         }
         return "Finish cleanup or recovery before checking for updates."
@@ -289,13 +290,11 @@ extension AppModel: UpdateCoordinatorModel {
         Task { @MainActor in
             defer { preparing = false }
             if let blocker = checkBlocker(allowRetry: true) { status = blocker; return }
-            if model.controller.updateBarrier {
-                // Only an interrupted installation from this build may be retried.
-                guard defaults.string(forKey: "updatePendingBuild") == build else { return }
-                model.controller.endUpdate()
-            }
+            // A retry must never publish an intermediate Off state, even if the
+            // lid closes during preparation or unregistering fails.
+            let retry = model.controller.updateBarrier
             do {
-                try await model.controller.beginUpdate()
+                try await model.controller.beginUpdate(retryingInterruptedUpdate: retry)
             } catch {
                 // A competing Start may have won admission. There is no update to unwind.
                 status = error.localizedDescription
@@ -322,7 +321,7 @@ extension AppModel: UpdateCoordinatorModel {
                 checkForUpdates()
             } catch {
                 status = error.localizedDescription
-                await finishPreparation(error: status)
+                if !retry { await finishPreparation(error: status) }
             }
         }
     }
