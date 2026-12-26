@@ -202,8 +202,8 @@ struct SettingsView: View {
             }.disabled(!canManageHelper)
         } message: { change in
             Text(change == .repair
-                 ? "Keep the lid open. LidPilot will check cleanup and register the helper again. macOS may ask you to approve it."
-                 : "Keep the lid open. LidPilot will check cleanup and remove its helper. Closed-lid modes will need approval again.")
+                 ? "Keep the lid open. If the helper is enabled, LidPilot must verify that the sleep override is off before repair. macOS may ask for approval again."
+                 : "Keep the lid open. If the helper is enabled, LidPilot must verify that the sleep override is off before removal. Closed-lid modes will need approval again.")
         }
         .sheet(item: $exportPreview) { report in
             VStack(alignment: .leading, spacing: 16) {

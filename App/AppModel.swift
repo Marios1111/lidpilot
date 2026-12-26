@@ -238,9 +238,10 @@ enum DurationChoice: String, CaseIterable, Identifiable {
             throw RuntimeFailure.unavailable("Use the publisher-signed app to change the helper.")
         }
         refreshHelper()
+        let confirmedStatus = helper.status
         try await controller.performHelperChange {
             defer { refreshHelper() }
-            try await helper.unregister()
+            try await helper.unregister(expecting: confirmedStatus)
             if repair { helper.register() }
         }
         if repair { await controller.refreshWhileOff() }

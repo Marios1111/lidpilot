@@ -13,7 +13,7 @@ not mark cleanup successful because a command was attempted.
 | Starting | Preflight, cleanup, helper approval, or activation is in progress. | Wait, or press Turn Off; the newer generation wins. |
 | Active | The requested mode, assertions, and helper lease have passed read-back. | Reconcile, switch mode with the same deadline, or Turn Off. |
 | Paused | A safety or deadline condition ended the session. | Correct the condition and explicitly Start again. |
-| Unverified | A helper status read failed without known owned state. | Refresh helper status in Settings; Keep Screen On remains independent. |
+| Unverified | The helper could not confirm status or an external override blocked maintenance. | Refresh helper status in Settings. Keep Screen On remains independent. |
 | Recovery required | Ownership or cleanup is uncertain, failed, or pending. | Keep the lid open, stop other controllers, and use explicit recovery. |
 | Updating | Installation-capable update work holds the activation barrier. | Complete/cancel the update path; do not start a session. |
 
@@ -28,6 +28,19 @@ late activation reply is ignored because its generation is stale.
 If assertion release, helper release, read-back, or journal cleanup fails, the
 phase becomes Recovery required. The app keeps the recovery hint so a later
 launch checks cleanup before allowing new activation.
+
+## Repair or remove the helper
+
+Keep the lid open, disarm Agent Tasks and finish any sessions first. Both
+actions recheck local cleanup after confirmation. If the helper is enabled,
+LidPilot asks it for a fresh reading. The sleep override must be off, with
+no lease, ownership or pending recovery. A stale Off reading cannot authorize
+removal. Neither action clears another controller's override.
+
+If the helper is unavailable, leave the app installed. Check its approval in
+Login Items & Extensions, then choose **Refresh** in **Helper & Recovery**.
+Enable remains available for an unregistered helper. Resolve any recovery
+warning before trying again.
 
 ## App disconnect or crash
 

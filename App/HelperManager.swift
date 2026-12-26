@@ -44,11 +44,17 @@ import LidPilotRuntime
     }
     func openApproval() { if mutationsAllowed, service != nil { SMAppService.openSystemSettingsLoginItems() } }
     func unregister() async throws {
+        try await unregister(expecting: nil)
+    }
+    func unregister(expecting confirmedStatus: SMAppService.Status?) async throws {
         guard mutationsAllowed else { throw RuntimeFailure.unavailable("Helper changes are disabled in UI preview.") }
         guard let service else {
             throw RuntimeFailure.unavailable("This app bundle does not have a recognized LidPilot helper identity.")
         }
         refresh()
+        if let confirmedStatus, status != confirmedStatus {
+            throw RuntimeFailure.unavailable("Helper registration changed. Refresh its status and try again.")
+        }
         if status == .enabled || status == .requiresApproval { try await service.unregister() }
         refresh()
         guard status == .notRegistered || status == .notFound else {

@@ -102,7 +102,10 @@ public enum SessionPhase: String, Codable, Sendable {
         guard !refreshingWhileOff, !hasSession, phase != .stopping, !updateBarrier, !helperChangeInProgress else { return }
         refreshingWhileOff = true
         defer { refreshingWhileOff = false }
-        let token = generation
+        await inspectWhileOff(token: generation)
+    }
+
+    private func inspectWhileOff(token: UInt64) async {
         // Notifications and the periodic refresh can overlap. Share the helper
         // operation queue with Start/Stop so inspection cannot consume its single
         // admission slot while an acquire or release is being sent.
@@ -113,16 +116,17 @@ public enum SessionPhase: String, Codable, Sendable {
             do {
                 let response = try await helper.send(WireRequest(operation: .inspect, sessionID: sessionID, generation: token))
                 guard generation == token, !hasSession, phase != .stopping, !updateBarrier else { return }
-                guard helperAvailable || response.ownsOverride || response.recoveryPending else { return }
+                let needsCleanup = response.ownsOverride || response.recoveryPending || response.leaseActive
+                guard helperAvailable || needsCleanup else { return }
                 if helperAvailable {
                     helperState = response
                     observation = response.sample ?? observation
                 }
-                guard response.success || response.ownsOverride || response.recoveryPending else {
+                guard response.success || needsCleanup else {
                     throw RuntimeFailure.unavailable(response.message)
                 }
                 let wasOwned = helperMayOwn
-                helperMayOwn = response.ownsOverride || response.recoveryPending
+                helperMayOwn = needsCleanup
                 if helperMayOwn { publish(.recovery, response.message) }
                 else if phase == .recovery || phase == .unverified, cleanupVerified, assertions == .off {
                     deadline = nil
@@ -554,6 +558,7 @@ public enum SessionPhase: String, Codable, Sendable {
         }
         helperChangeInProgress = true
         defer { helperChangeInProgress = false }
+        let wasEnabled = helperAvailable
         guard sampler.sample(flag: .unknown).lid == .open else {
             throw RuntimeFailure.unavailable("Open the lid before changing the helper.")
         }
@@ -561,6 +566,23 @@ public enum SessionPhase: String, Codable, Sendable {
         let token = await stopControls(reason: Self.controlsOffMessage, safety: false)
         guard token == generation, phase == .off, assertions == .off, cleanupVerified, !helperMayOwn else {
             throw RuntimeFailure.unavailable("Resolve cleanup in Helper & Recovery before changing the helper.")
+        }
+        // Local cleanup cannot vouch for a registered helper. A previous Off
+        // observation must never authorize this unregister transaction.
+        if wasEnabled {
+            helperState = nil
+            await inspectWhileOff(token: token)
+            guard token == generation, helperAvailable, phase == .off, !helperMayOwn, let helperState else {
+                throw RuntimeFailure.unavailable("Refresh helper status and resolve any cleanup warning before trying again.")
+            }
+            do { try confirmRelease(helperState) }
+            catch {
+                publish(.unverified, error.localizedDescription)
+                throw error
+            }
+        }
+        guard wasEnabled == helperAvailable else {
+            throw RuntimeFailure.unavailable("Helper registration changed. Refresh its status and try again.")
         }
         guard sampler.sample(flag: .unknown).lid == .open else {
             throw RuntimeFailure.unavailable("Keep the lid open while changing the helper.")

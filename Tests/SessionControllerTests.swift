@@ -142,6 +142,68 @@ private final class CountingSampler: PowerSampling, @unchecked Sendable {
         #expect(changes == 0 && c.phase == .recovery && !c.helperChangeInProgress)
     }
 
+    @Test func helperChangeRequiresFreshOffAndNeverClearsAnExternalOverride() async throws {
+        let (c, platform, _, transport) = setup()
+        var changes = 0
+        await c.refreshWhileOff()
+        #expect(c.helperState?.flag == .off)
+        transport.failInspect = true
+        await #expect(throws: (any Error).self) { try await c.performHelperChange { changes += 1 } }
+        #expect(changes == 0 && c.phase == .unverified && c.helperState == nil)
+        #expect(c.canChangeConfiguration && !c.helperChangeInProgress)
+
+        transport.failInspect = false
+        platform.failRead = true
+        await #expect(throws: (any Error).self) { try await c.performHelperChange { changes += 1 } }
+        #expect(changes == 0 && c.phase == .unverified)
+        platform.failRead = false
+        platform.flag = .on
+        await #expect(throws: (any Error).self) { try await c.performHelperChange { changes += 1 } }
+        #expect(changes == 0 && c.phase == .unverified && c.helperState?.flag == .on)
+        #expect(platform.flag == .on && platform.writes.isEmpty)
+
+        platform.flag = .off
+        try await c.performHelperChange { changes += 1 }
+        #expect(changes == 1 && c.phase == .off && c.helperState?.flag == .off)
+        #expect(transport.requests.map(\.operation) == Array(repeating: .inspect, count: 5))
+    }
+
+    @Test func helperChangePreservesNewlyDiscoveredOwnershipForRecovery() async throws {
+        let (c, platform, _, transport) = setup()
+        let acquire = try platform.acquire()
+        #expect(transport.engine.handle(acquire, client: transport.client).success)
+        var ownership: [Bool] = []
+        c.onOwnershipChange = { ownership.append($0) }
+        await #expect(throws: (any Error).self) {
+            try await c.performHelperChange { Issue.record("Changed a helper with an active lease") }
+        }
+        #expect(c.phase == .recovery && c.helperState?.leaseActive == true)
+        #expect(ownership == [true] && platform.writes == [true])
+        transport.disconnect()
+        await c.refreshWhileOff()
+        #expect(ownership == [true, false] && c.phase == .off)
+    }
+
+    @Test func unregisteredHelperCanBeEnabledWithoutAnInspection() async throws {
+        let (c, _, _, transport) = setup()
+        c.helperAvailable = false
+        var changes = 0
+        try await c.performHelperChange { changes += 1 }
+        #expect(changes == 1 && transport.requests.isEmpty)
+    }
+
+    @Test func helperChangeRechecksLidAndRegistrationAfterInspection() async throws {
+        let (c, platform, _, _) = setup()
+        var changes = 0
+        platform.onFence = { [weak platform] in platform?.lid = .closed }
+        await #expect(throws: (any Error).self) { try await c.performHelperChange { changes += 1 } }
+        #expect(changes == 0 && !c.helperChangeInProgress)
+        platform.lid = .open
+        platform.onFence = { [weak c] in c?.helperAvailable = false }
+        await #expect(throws: (any Error).self) { try await c.performHelperChange { changes += 1 } }
+        #expect(changes == 0 && c.helperState == nil && !c.helperChangeInProgress)
+    }
+
     @Test func startsOffAndDisplayDoesNotUseHelper() async {
         let (controller, _, power, transport) = setup()
         #expect(controller.phase == .off && controller.requestedMode == nil)
