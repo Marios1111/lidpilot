@@ -318,23 +318,7 @@ private struct SessionLength: View {
             } label: { Text("More").font(.caption.weight(.medium)) }
             .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("More session durations")
         }
-        if model.duration == .custom {
-            HStack {
-                Text("Minutes")
-                TextField("Minutes", text: $model.customMinutesText)
-                    .textFieldStyle(.roundedBorder).frame(width: 90)
-                Stepper("Minutes", value: Binding(
-                    get: { min(max(model.customMinutes, 1), DurationChoice.minuteRange.upperBound) },
-                    set: { model.customMinutesText = String($0) }
-                ), in: DurationChoice.minuteRange).labelsHidden()
-            }.font(.subheadline)
-        } else if model.duration == .until {
-            DatePicker("End at", selection: $model.untilDate, in: Date()..., displayedComponents: [.date, .hourAndMinute])
-                .datePickerStyle(.field).font(.subheadline)
-        }
-        if let problem = model.durationProblem {
-            Label(problem, systemImage: "exclamationmark.circle").font(.caption)
-        }
+        DurationValueEditor(model: model)
     }
 
     private var timeLeft: String {
@@ -349,6 +333,42 @@ private struct SessionLength: View {
         case .custom: model.durationProblem == nil ? "\(model.customMinutes) min" : "Custom"
         case .until: model.untilDate.formatted(date: .abbreviated, time: .shortened)
         default: model.duration.title
+        }
+    }
+}
+
+/// Keep the same validated value and limits in both entry points.
+struct DurationValueEditor: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        if model.duration == .custom {
+            LabeledContent("Minutes") {
+                HStack {
+                    TextField("Minutes", text: $model.customMinutesText)
+                        .labelsHidden().textFieldStyle(.roundedBorder).frame(width: 90)
+                        .accessibilityLabel("Session length in minutes")
+                        .accessibilityHint("Enter a whole number from 1 to 10,080.")
+                    Stepper("Minutes", value: Binding(
+                        get: { min(max(model.customMinutes, 1), DurationChoice.minuteRange.upperBound) },
+                        set: { model.customMinutesText = String($0) }
+                    ), in: DurationChoice.minuteRange).labelsHidden()
+                        .accessibilityLabel("Adjust session length in minutes")
+                }
+            }.font(.subheadline)
+        } else if model.duration == .until {
+            // Show an expired saved value as-is so the validation message and
+            // the field agree, and let the user replace it with a future time.
+            DatePicker("End at", selection: $model.untilDate, in: min(model.untilDate, Date())...,
+                       displayedComponents: [.date, .hourAndMinute])
+                .datePickerStyle(.field).font(.subheadline)
+        }
+        if let problem = model.durationProblem {
+            Label(problem, systemImage: "exclamationmark.circle").font(.caption)
+            if model.duration == .until {
+                Button("Use One Hour from Now") { model.untilDate = Date().addingTimeInterval(3600) }
+                    .controlSize(.small)
+            }
         }
     }
 }

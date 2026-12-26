@@ -200,7 +200,11 @@ struct SettingsView: View {
                 Picker("Session duration", selection: $model.duration) {
                     ForEach(DurationChoice.allCases) { Text($0.title).tag($0) }
                 }.disabled(model.controller.hasSession)
-                Text("These choices apply the next time you start a session.").font(.caption).foregroundStyle(.supportingText)
+                DurationValueEditor(model: model).disabled(model.controller.hasSession)
+                Text(model.duration == .until
+                     ? "The menu bar and the start shortcut use this end time. Choose a new time after it passes."
+                     : "The menu bar and the start shortcut use these choices for your next session.")
+                    .font(.caption).foregroundStyle(.supportingText)
             }
             Section("Startup and notifications") {
                 Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLogin($0) }))

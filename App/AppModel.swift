@@ -8,6 +8,14 @@ import LidPilotRuntime
 enum DurationChoice: String, CaseIterable, Identifiable {
     case halfHour, hour, twoHours, fourHours, custom, until, indefinite
     var id: Self { self }
+    func initialEndDate(saved: Date?, now: Date = Date()) -> Date {
+        guard self == .until else { return now.addingTimeInterval(3600) }
+        // A legacy or expired absolute time must prompt for a new choice.
+        // Launching the app must never silently add another hour.
+        guard let saved, saved.timeIntervalSinceReferenceDate.isFinite else { return now }
+        return saved
+    }
+
     var title: String {
         switch self {
         case .halfHour: "30 min"
@@ -29,14 +37,21 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     let isPreview: Bool
     var updater: UpdateCoordinator?
     var selectedMode: Mode { didSet { defaults.set(selectedMode.rawValue, forKey: "preferredMode") } }
-    var duration: DurationChoice { didSet { defaults.set(duration.rawValue, forKey: "duration") } }
+    var duration: DurationChoice {
+        didSet {
+            if duration == .until { defaults.set(untilDate, forKey: "untilDate") }
+            defaults.set(duration.rawValue, forKey: "duration")
+        }
+    }
     var customMinutesText: String {
         didSet {
             if DurationChoice.minuteRange.contains(customMinutes) { defaults.set(customMinutes, forKey: "customMinutes") }
         }
     }
     var customMinutes: Int { Int(customMinutesText) ?? 0 }
-    var untilDate = Date().addingTimeInterval(3600)
+    var untilDate: Date {
+        didSet { if duration == .until { defaults.set(untilDate, forKey: "untilDate") } }
+    }
     var batteryFloor: Int { didSet { defaults.set(batteryFloor, forKey: "batteryFloor") } }
     var allowBattery: Bool { didSet { defaults.set(allowBattery, forKey: "allowBattery") } }
     var respectLowPower: Bool { didSet { defaults.set(respectLowPower, forKey: "respectLowPower") } }
@@ -95,7 +110,9 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         let stale = defaults.double(forKey: "staleAfter")
         staleAfter = (60...1800).contains(stale) ? stale : 900
         selectedMode = Mode(rawValue: defaults.string(forKey: "preferredMode") ?? "smart") ?? .smart
-        duration = DurationChoice(rawValue: defaults.string(forKey: "duration") ?? "hour") ?? .hour
+        let savedDuration = DurationChoice(rawValue: defaults.string(forKey: "duration") ?? "hour") ?? .hour
+        duration = savedDuration
+        untilDate = savedDuration.initialEndDate(saved: defaults.object(forKey: "untilDate") as? Date)
         let savedMinutes = defaults.integer(forKey: "customMinutes")
         customMinutesText = String(DurationChoice.minuteRange.contains(savedMinutes) ? savedMinutes : 90)
         let savedFloor = defaults.integer(forKey: "batteryFloor")

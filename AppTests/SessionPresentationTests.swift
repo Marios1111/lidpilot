@@ -61,6 +61,20 @@ import LidPilotRuntime
         XCTAssertEqual(SessionPresentation(controller: recovering, preference: .display, helperReady: true).primary, .recovery)
     }
 
+    func testRelaunchNeverExtendsAnAbsoluteEndTime() {
+        let now = Date(timeIntervalSinceReferenceDate: 750_000_000)
+        let until = DurationChoice.until
+        let future = now.addingTimeInterval(420)
+        let expired = now.addingTimeInterval(-30)
+        XCTAssertEqual(until.initialEndDate(saved: future, now: now), future)
+        XCTAssertEqual(until.initialEndDate(saved: expired, now: now), expired)
+        for date in [nil, expired, Date(timeIntervalSinceReferenceDate: .infinity)] {
+            let restored = until.initialEndDate(saved: date, now: now)
+            XCTAssertNotNil(until.problem(minutes: 90, end: restored, now: now))
+        }
+        XCTAssertEqual(DurationChoice.hour.initialEndDate(saved: expired, now: now), now.addingTimeInterval(3600))
+    }
+
     func testCannotStartWithInvalidMinutesOrAStaleEndTime() {
         let now = Date()
         for value in [0, -1, 10_081] {

@@ -92,6 +92,7 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
     model.showAgentControls = true
     model.selectedMode = .smart
     model.duration = .hour
+    model.untilDate = Date().addingTimeInterval(3600)
     await model.controller.refreshWhileOff()
     model.duration = .custom
     for invalid in ["", "not a number", "10081"] {
@@ -106,7 +107,14 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
     for (choice, name) in [(DurationChoice.indefinite, "indefinite"), (.custom, "custom"), (.until, "until")] {
         model.duration = choice
         try render(PilotPanel(model: model), name: "panel-duration-" + name, width: 370)
+        if choice != .indefinite {
+            try render(SettingsView(model: model), name: "settings-duration-" + name, width: 709)
+        }
     }
+    model.untilDate = Date().addingTimeInterval(-3600)
+    guard model.durationProblem != nil else { throw RuntimeFailure.unavailable("Expired end time accepted.") }
+    try render(SettingsView(model: model), name: "settings-duration-expired", width: 709)
+    model.untilDate = Date().addingTimeInterval(3600)
     model.duration = .indefinite
     await model.controller.start(mode: .smart, duration: .indefinite, policy: model.policy)
     guard model.controller.phase == .active, model.controller.manualRemaining == nil else {
