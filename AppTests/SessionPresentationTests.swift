@@ -4,6 +4,19 @@ import LidPilotCore
 import LidPilotRuntime
 
 @MainActor final class SessionPresentationTests: XCTestCase {
+    func testCancellingInvalidShortcutKeepsThePreviousBinding() throws {
+        let suite = "com.lidpilot.CancelShortcut.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let shortcuts = GlobalShortcuts(defaults: defaults, enabled: false) { _ in }
+        XCTAssertTrue(shortcuts.setShortcut(for: .openPanel, keyCode: 49, modifiers: [.command, .option], keyLabel: " "))
+        XCTAssertFalse(shortcuts.setShortcut(for: .openPanel, keyCode: 6, modifiers: [], keyLabel: "z"))
+        XCTAssertNotNil(shortcuts.error)
+        shortcuts.clearInputError()
+        XCTAssertNil(shortcuts.error)
+        XCTAssertEqual(shortcuts.shortcut(for: .openPanel)?.label, "⌘⌥Space")
+    }
+
     func testSpecialShortcutKeysHaveReadableAndSpokenNamesAfterReload() throws {
         let suite = "com.lidpilot.ShortcutNames.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

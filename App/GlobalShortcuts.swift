@@ -99,7 +99,10 @@ struct ShortcutBinding: Equatable {
     }
 
     private(set) var bindings: [ShortcutAction: ShortcutBinding]
-    private(set) var error: String?
+    private var registrationError: String?
+    private var inputError: String?
+    var error: String? { inputError ?? registrationError }
+    func clearInputError() { inputError = nil }
     private(set) var status = "No shortcuts assigned."
     private(set) var isEnabled: Bool
 
@@ -126,7 +129,7 @@ struct ShortcutBinding: Equatable {
         guard isEnabled, !isRunning else { return }
         guard !bindings.isEmpty else {
             isRunning = true
-            error = nil
+            registrationError = nil
             status = "No shortcuts assigned."
             return
         }
@@ -140,10 +143,10 @@ struct ShortcutBinding: Equatable {
                 registered[action] = registration
                 actionByHotKeyID[registration.id] = action
             } else if firstError == nil {
-                firstError = error
+                firstError = registrationError
             }
         }
-        error = firstError
+        registrationError = firstError
         let count = registered.count
         status = firstError.map { _ in "Some shortcuts could not be registered." } ??
             "\(count) shortcut\(count == 1 ? "" : "s") ready."
@@ -173,14 +176,15 @@ struct ShortcutBinding: Equatable {
     @discardableResult
     func setShortcut(for action: ShortcutAction, keyCode: UInt16,
                      modifiers: NSEvent.ModifierFlags, keyLabel: String) -> Bool {
+        inputError = nil
         let carbonModifiers = Self.carbonModifiers(from: modifiers)
         let binding = ShortcutBinding(keyCode: keyCode, modifiers: carbonModifiers, keyLabel: keyLabel)
         guard binding.isAllowed else {
-            error = "Use Command with another modifier, or Control + Option, and a key."
+            inputError = "Use Command with another modifier, or Control + Option, and a key."
             return false
         }
         if let duplicate = bindings.first(where: { $0.key != action && $0.value.keyCode == keyCode && $0.value.modifiers == carbonModifiers }) {
-            error = "That shortcut is already assigned to \(duplicate.key.title)."
+            inputError = "That shortcut is already assigned to \(duplicate.key.title)."
             return false
         }
         if let existing = bindings[action], existing.keyCode == binding.keyCode,
@@ -188,7 +192,7 @@ struct ShortcutBinding: Equatable {
            (!isRunning || !isEnabled || registered[action] != nil) {
             bindings[action] = binding
             saveBindings()
-            error = nil
+            registrationError = nil
             status = "\(action.title) shortcut set to \(binding.label)."
             return true
         }
@@ -213,19 +217,20 @@ struct ShortcutBinding: Equatable {
             actionByHotKeyID[replacement.id] = action
         }
         saveBindings()
-        error = nil
+        registrationError = nil
         status = "\(action.title) shortcut set to \(binding.label)."
         return true
     }
 
     func clearShortcut(for action: ShortcutAction) {
         guard bindings.removeValue(forKey: action) != nil else { return }
+        inputError = nil
         if let previous = registered.removeValue(forKey: action) {
             UnregisterEventHotKey(previous.reference)
             actionByHotKeyID.removeValue(forKey: previous.id)
         }
         saveBindings()
-        error = nil
+        registrationError = nil
         status = "\(action.title) shortcut cleared."
     }
 
@@ -242,7 +247,7 @@ struct ShortcutBinding: Equatable {
         let result = InstallEventHandler(GetApplicationEventTarget(), Self.handleHotKeyEvent,
                                          1, &eventType, userData, &reference)
         guard result == noErr, let reference else {
-            error = "Could not install the global shortcut handler (OSStatus \(result))."
+            registrationError = "Could not install the global shortcut handler (OSStatus \(result))."
             status = "Global shortcut registration failed."
             return false
         }
@@ -253,7 +258,7 @@ struct ShortcutBinding: Equatable {
     @discardableResult
     private func register(_ binding: ShortcutBinding, for action: ShortcutAction) -> RegisteredHotKey? {
         guard eventHandler != nil else {
-            error = "The global shortcut handler is unavailable."
+            registrationError = "The global shortcut handler is unavailable."
             return nil
         }
         let id = nextHotKeyID
@@ -263,7 +268,7 @@ struct ShortcutBinding: Equatable {
         let result = RegisterEventHotKey(UInt32(binding.keyCode), binding.modifiers, hotKeyID,
                                          GetApplicationEventTarget(), 0, &reference)
         guard result == noErr, let reference else {
-            error = "Could not register \(action.title) shortcut; macOS or another app may already use it (OSStatus \(result))."
+            registrationError = "Could not register \(action.title) shortcut; macOS or another app may already use it (OSStatus \(result))."
             status = "Global shortcut registration failed."
             return nil
         }
@@ -340,6 +345,7 @@ struct ShortcutBinding: Equatable {
 struct ShortcutSettingsView: View {
     let shortcuts: GlobalShortcuts
     @State private var recording: ShortcutAction?
+    @FocusState private var focusedAction: ShortcutAction?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -366,6 +372,7 @@ struct ShortcutSettingsView: View {
                             recording = action
                         }
                         .accessibilityLabel("\(shortcut == nil ? "Set" : "Change") shortcut for \(action.title)")
+                        .focused($focusedAction, equals: action)
                         .accessibilityValue(shortcut?.spokenLabel ?? "Not set")
                         .accessibilityHint("Record a global keyboard shortcut. Command must be paired with another modifier, or use Control and Option.")
 
@@ -383,6 +390,11 @@ struct ShortcutSettingsView: View {
                 Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary).accessibilityLabel("Shortcut error: \(error)")
             }
         }
+        .onChange(of: recording) { previous, current in
+            shortcuts.clearInputError()
+            if current == nil { focusedAction = previous }
+        }
+        .onDisappear { shortcuts.clearInputError() }
     }
 }
 
