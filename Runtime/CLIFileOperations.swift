@@ -10,7 +10,7 @@ public enum CLIFileOperations {
             if errno == ENOENT { return .missing }
             throw ControlError.unsafePath
         }
-        return try HookConfiguration.installation(readHooks(at: url, expected: info), source: source,
+        return try HookConfiguration.installation(readHooks(at: url.path, expected: info), source: source,
             executable: executable.resolvingSymlinksInPath().path)
     }
 
@@ -51,10 +51,10 @@ public enum CLIFileOperations {
         return String(cString: resolved) == url.path
     }
 
-    private static func readHooks(at url: URL, expected: stat) throws -> Data {
+    private static func readHooks(at path: String, in directory: Int32 = AT_FDCWD, expected: stat) throws -> Data {
         guard expected.st_mode & S_IFMT == S_IFREG, expected.st_uid == getuid(), expected.st_nlink == 1,
               expected.st_mode & 0o022 == 0, expected.st_size <= HookConfiguration.maximumBytes else { throw ControlError.unsafePath }
-        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+        let fd = openat(directory, path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard fd >= 0 else { throw ControlError.unsafePath }
         defer { close(fd) }
         var opened = stat()
@@ -109,32 +109,43 @@ public enum CLIFileOperations {
         guard try linkedConfiguration(at: config, source: source) == confirmedTarget else { throw ControlError.unsafePath }
         let url = confirmedTarget ?? config
         let parent = url.deletingLastPathComponent()
+        let directoryFD = open(parent.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+        guard directoryFD >= 0 else { throw ControlError.unsafePath }
+        defer { close(directoryFD) }
         var directory = stat()
-        guard lstat(parent.path, &directory) == 0, directory.st_mode & S_IFMT == S_IFDIR,
+        guard fstat(directoryFD, &directory) == 0, directory.st_mode & S_IFMT == S_IFDIR,
               directory.st_uid == getuid(), directory.st_mode & 0o022 == 0 else { throw ControlError.unsafePath }
+        // The parent survives atomic replacement. Serialize LidPilot writers without
+        // blocking Settings, and still check for edits from other programs below.
+        guard flock(directoryFD, LOCK_EX | LOCK_NB) == 0 else { throw ControlError.busy }
+        let name = url.lastPathComponent
         var original = stat()
-        let exists = lstat(url.path, &original) == 0
+        let exists = fstatat(directoryFD, name, &original, AT_SYMLINK_NOFOLLOW) == 0
         guard exists || (errno == ENOENT && confirmedTarget == nil) else { throw ControlError.unsafePath }
         var prior: Data?
         if exists {
-            prior = try readHooks(at: url, expected: original)
+            prior = try readHooks(at: name, in: directoryFD, expected: original)
         }
         let replacement = try HookConfiguration.updated(prior, source: source, version: version,
             executable: executable.resolvingSymlinksInPath().path, install: install)
         guard install || exists, replacement != prior else { return }
-        let temporary = parent.appendingPathComponent(".lidpilot-hooks-\(UUID().uuidString)")
-        try export(replacement, to: temporary)
-        defer { unlink(temporary.path) }
-        var current = stat()
-        if exists {
+        let temporary = ".lidpilot-hooks-\(UUID().uuidString)"
+        try withNewFile(at: temporary, in: directoryFD) { fd in
+            try write(replacement, fd: fd)
             guard try linkedConfiguration(at: config, source: source) == confirmedTarget,
-                  lstat(url.path, &current) == 0, current.st_ino == original.st_ino, current.st_dev == original.st_dev,
-                  try readHooks(at: url, expected: current) == prior else { throw ControlError.busy }
-            guard rename(temporary.path, url.path) == 0 else { throw ControlError.unsafePath }
-        } else {
-            // An exclusive hard link publishes without overwriting a config
-            // created concurrently by the agent or another installation.
-            guard link(temporary.path, url.path) == 0 else { throw ControlError.busy }
+                  sameFile(directoryFD, at: parent.path, in: AT_FDCWD),
+                  sameFile(fd, at: temporary, in: directoryFD) else { throw ControlError.busy }
+            if exists {
+                var current = stat()
+                guard fstatat(directoryFD, name, &current, AT_SYMLINK_NOFOLLOW) == 0,
+                      current.st_ino == original.st_ino, current.st_dev == original.st_dev,
+                      try readHooks(at: name, in: directoryFD, expected: current) == prior else { throw ControlError.busy }
+                guard renameat(directoryFD, temporary, directoryFD, name) == 0 else { throw ControlError.unsafePath }
+            } else {
+                // Exclusive publication cannot overwrite a concurrently created config.
+                guard linkat(directoryFD, temporary, directoryFD, name, 0) == 0 else { throw ControlError.busy }
+                unlinkat(directoryFD, temporary, 0)
+            }
         }
     }
 

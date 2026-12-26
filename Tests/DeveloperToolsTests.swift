@@ -94,6 +94,24 @@ struct DeveloperToolsTests {
         }
     }
 
+    @Test func hookEditsRefuseConcurrentWritersWithoutChangingTheFile() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("lidpilot-hook-write-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("settings.json")
+        let original = Data(#"{"other":true}"#.utf8)
+        try CLIFileOperations.export(original, to: file)
+        let lock = open(folder.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        try #require(lock >= 0)
+        defer { close(lock) }
+        try #require(flock(lock, LOCK_EX | LOCK_NB) == 0)
+        #expect(throws: ControlError.busy) {
+            try CLIFileOperations.configureHooks(at: file, source: .claude, version: "2.1.112",
+                executable: URL(fileURLWithPath: "/bin/echo"), install: true)
+        }
+        #expect(try Data(contentsOf: file) == original)
+    }
+
     @Test func hookInstallationDistinguishesMissingCompletePartialAndDifferentApp() throws {
         let executable = "/Applications/LidPilot.app/Contents/MacOS/lidpilot-cli"
         #expect(try HookConfiguration.installation(nil, source: .codex, executable: executable) == .missing)
