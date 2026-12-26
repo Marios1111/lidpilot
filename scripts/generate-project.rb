@@ -333,6 +333,11 @@ def generate
   app = project.new_target(:application, "LidPilot", :osx, "15.0")
   helper = project.new_target(:tool, "LidPilotHelper", :osx, "15.0")
   cli = project.new_target(:tool, "LidPilotCLI", :osx, "15.0")
+  # Xcodeproj adds Cocoa to every macOS executable. Each hook starts a
+  # command-line process and only needs the frameworks its code imports.
+  frameworks = cli.frameworks_build_phase
+  cocoa = frameworks.files_references.find { |file| file.path.end_with?("/Cocoa.framework") }
+  frameworks.remove_file_reference(cocoa) if cocoa
   app_tests = project.new_target(:unit_test_bundle, "LidPilotAppTests", :osx, "15.0")
   helper.product_type = "com.apple.product-type.tool"
   cli.product_type = "com.apple.product-type.tool"

@@ -17,7 +17,6 @@
 		2F8886E161ED91F21B419082885E5745 /* LidPilotApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA685F94416E9BFF899DC7B14FCF546A /* LidPilotApp.swift */; };
 		32D77A2FEFF21F5F202214D2FD93AD59 /* HelperManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 828BE939B0913224C619D0B0A9BD22AB /* HelperManager.swift */; };
 		370608E6A8D331EC589E0D76B0E6ECA4 /* UpdateCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F2A6D64F88DE0A07C73150585584972 /* UpdateCoordinator.swift */; };
-		37C83D10F6483DA4E7EFBA904D3CB993 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3312D05CDCB3EC18642AE0A13A0EBCF4 /* Cocoa.framework */; };
 		41888C37A3D8E3C7B556362F1B7FA818 /* LidPilotCore in Frameworks */ = {isa = PBXBuildFile; productRef = 675F8FD211A692A933154A93DF2B6725 /* LidPilotCore */; };
 		4A5D46037266323E46A88440BE57D8D5 /* DiagnosticsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 641B8813205A1047C018F03858B5619E /* DiagnosticsStore.swift */; };
 		5021923246253D02F566A187CCFAB7E9 /* LidPilotCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3403A62D506505C959B6E8A0182D8094 /* LidPilotCore */; };
@@ -165,7 +164,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				37C83D10F6483DA4E7EFBA904D3CB993 /* Cocoa.framework in Frameworks */,
 				299E248FCF2E2345DE79A7C8CABE0D7D /* LidPilotRuntime in Frameworks */,
 				5021923246253D02F566A187CCFAB7E9 /* LidPilotCore in Frameworks */,
 			);
