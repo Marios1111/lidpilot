@@ -1,5 +1,34 @@
 # LidPilot continuity
 
+## 2026-12-27 — Local audit in progress
+
+- On `dev`, the complete review started at `8b6effb`. The current
+  [checklist](docs/validation/2026-12-26-coverage.md) covers 157 first-party
+  files at `80172577798da72260460e6b074f3d9318ed39f6`. The pre-existing
+  `.gitignore` edit remains separate. No push, merge, tag or publication.
+- Reviewed every source range, release records, the product specification
+  and blueprint. Checked 55 native Debug states, keyboard and accessibility
+  flows and responsive web controls. Synthetic tasks, config file fixtures,
+  safety and recovery tests exercised the revised paths. See
+  [performance](docs/validation/2026-12-26-performance.md) and
+  [distribution](docs/validation/2026-12-26-distribution.md) for limits.
+- Approved locally only. Pin Sparkle 2.11.1, forbid package updates, verify
+  new feed IDs and defer strict client enforcement until a matching feed
+  ships. A mandatory block disarms Agent Tasks while retaining safe separate
+  screen holds. Unsafe active policies release all holds.
+- The generator failed under the C locale in a Unicode checkout. It now
+  checks and regenerates the same target graph and scheme in that fixture.
+  Release preflight still rejects reuse of stable build 24.
+- Pending decisions cover unreachable helper maintenance, repetitive
+  renewal logs and delayed sibling starts. Finish clean integration,
+  signed lifecycle and opt-in physical checks separately. Keep live work
+  and user settings intact. The website redesign is local. Review the
+  private font comparison and storyboard before production of a new film.
+- Local evidence is in `/private/tmp/lidpilot-audit-20261226`. The
+  `final-src` archive matches all 274 tracked files at the checkpoint.
+  On resumption compare Git changes since the checkpoint and read the
+  newest gate entries before repeating tests.
+
 ## 2026-12-24 — 2.0.4 publication and README
 
 - Published v2.0.4 at 9f42608, Pages from d2a624b and tap 04e46f9.
