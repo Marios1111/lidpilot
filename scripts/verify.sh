@@ -14,6 +14,7 @@ for script in scripts/*.rb; do
 done
 
 ruby scripts/generate-project.rb --check
+ruby scripts/test_project_check.rb
 plutil -lint Config/App-Info.plist Config/Helper-Info.plist \
   Config/LaunchDaemons/com.lidpilot.app.helper.plist \
   Config/LaunchDaemons/com.lidpilot.app.dev.helper.plist >/dev/null

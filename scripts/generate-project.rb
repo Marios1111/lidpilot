@@ -9,6 +9,7 @@
 require "fileutils"
 require "json"
 require "pathname"
+require "tmpdir"
 require "xcodeproj"
 
 ROOT = Pathname(__dir__).parent
@@ -184,10 +185,27 @@ def project_invariants(project)
   raise "missing LidPilot application target" unless app
   raise "missing LidPilotHelper tool target" unless helper
   raise "missing lidpilot command-line tool" unless cli && cli.product_type == "com.apple.product-type.tool" && cli.product_reference.path == "lidpilot-cli"
-  cli_phase = app&.copy_files_build_phases&.find { |phase| phase.name == "Embed lidpilot CLI" }
-  raise "CLI must be embedded in Contents/MacOS" unless cli_phase && cli_phase.dst_path == "Contents/MacOS" && cli_phase.dst_subfolder_spec == "1"
-  raise "embedded CLI must be signed" unless cli_phase.files.any? { |file| file.file_ref == cli.product_reference && file.settings&.fetch("ATTRIBUTES", [])&.include?("CodeSignOnCopy") }
-  raise "CLI source set is stale" unless cli.source_build_phase.files_references.map(&:path).sort == relative_files("CLI", ".swift").sort
+  [["lidpilot CLI", cli, "Contents/MacOS"], ["LidPilotHelper", helper, "Contents/Library/HelperTools"]].each do |name, target, destination|
+    phases = app.copy_files_build_phases.select { |phase| phase.name == "Embed #{name}" }
+    phase = phases.first
+    unless phases.length == 1 && phase.dst_path == destination && phase.dst_subfolder_spec == "1"
+      raise "must embed #{name} in #{destination}"
+    end
+    unless phase.files.length == 1 && phase.files.first.file_ref == target.product_reference &&
+           phase.files.first.settings&.fetch("ATTRIBUTES", [])&.include?("CodeSignOnCopy")
+      raise "must sign #{name} on copy"
+    end
+  end
+  [[app, "App"], [helper, "Helper"], [cli, "CLI"]].each do |target, directory|
+    unless target.source_build_phase.files_references.map(&:path).sort == relative_files(directory, ".swift").sort
+      raise "#{target.name} source set is stale"
+    end
+    target.build_configurations.each do |config|
+      unless config.build_settings["ENABLE_HARDENED_RUNTIME"] == "YES"
+        raise "#{config.name} #{target.name} must enable hardened runtime"
+      end
+    end
+  end
   raise "missing hostless LidPilotAppTests bundle target" unless app_tests
   raise "LidPilotAppTests is not a unit-test bundle" unless app_tests.product_type == "com.apple.product-type.bundle.unit-test"
   app_tests.build_configurations.each do |config|
@@ -437,6 +455,14 @@ def check
   pbx_path = PROJECT_PATH.join("project.pbxproj")
   raise "project file is missing: #{pbx_path}" unless pbx_path.file?
   pbx = File.read(pbx_path)
+  # Apply the same target, identity and embedding checks to the saved graph as
+  # to a newly generated one. Ruby 2.6 can normalize joined Unicode characters
+  # in the checkout path when Xcodeproj expands it. Parse the exact bytes in a
+  # private directory so the check also works in those checkouts.
+  Dir.mktmpdir("lidpilot-graph-") do |dir|
+    File.write(File.join(dir, "project.pbxproj"), pbx)
+    project_invariants(Xcodeproj::Project.open(dir))
+  end
   required_fragments = [
     "LidPilotRuntime",
     "LidPilotCore",
@@ -465,11 +491,6 @@ def check
   ]
   missing = required_fragments.reject { |fragment| pbx.include?(fragment) }
   raise "project is missing expected settings: #{missing.join(", ")}" unless missing.empty?
-  expected_app_sources = relative_files("App", ".swift")
-  expected_helper_sources = relative_files("Helper", ".swift")
-  source_fragments = (expected_app_sources + expected_helper_sources + relative_files("CLI", ".swift") + APP_TEST_SOURCES)
-  missing_sources = source_fragments.reject { |source| pbx.include?(source) }
-  raise "project is missing source references: #{missing_sources.join(", ")}" unless missing_sources.empty?
   config_inputs = [
     "Config/App-Info.plist",
     "Config/Helper-Info.plist",
