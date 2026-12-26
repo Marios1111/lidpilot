@@ -84,11 +84,14 @@ registration or sleep-control state unresolved.
 With the lid open, use the normal app UI and complete the same sequence as
 [Uninstalling LidPilot](UNINSTALL.md):
 
-1. Choose **Turn Off** and wait until LidPilot confirms cleanup.
-2. In **Settings → General**, disable **Launch at login**.
-3. In **Settings → Helper & Recovery**, choose **Remove Helper…** and confirm.
-4. Wait for LidPilot to report the helper removed, then quit the app normally.
-5. Only then run `brew uninstall --cask lidpilot`, or run the Homebrew upgrade
+1. Choose **Turn Off** or **Turn Off All Requests**, including Agent Tasks,
+   and wait until LidPilot confirms cleanup.
+2. For an uninstall, [remove any LidPilot hooks and CLI link](DEVELOPER_TOOLS.md)
+   while the app is still installed. Keep them for an upgrade in place.
+3. In **Settings → General**, disable **Launch at login**.
+4. In **Settings → Helper & Recovery**, choose **Remove Helper…** if installed and confirm.
+5. Wait for LidPilot to report the helper removed, then quit the app normally.
+6. Only then run `brew uninstall --cask lidpilot`, or run the Homebrew upgrade
    or reinstall that will replace the bundle.
 
 Versions **2.0.0 and 2.0.1** have a quit bug for Homebrew/manual ownership. If
