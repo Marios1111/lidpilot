@@ -1,11 +1,17 @@
 # LidPilot continuity
 
-## 2026-12-27 — Local audit in progress
+## 2026-12-27 — Paused at the owner's request
+
+Resume only on the owner's next instruction. No job is running. Tested
+revision `5c650bd1aaa7e7344500117c807e938a7669a898` on local `dev` contains
+the app, website and RC settings. The checkpoint commit adds documentation
+and results only. Preserve the unrelated `.gitignore` edit. No push, merge,
+tag, publication, installation, sleep change or attended test.
 
 - On `dev`, the complete review started at `8b6effb`. The current
-  [checklist](docs/validation/2026-12-26-coverage.md) covers 157 first-party
-  files at `80172577798da72260460e6b074f3d9318ed39f6`. The pre-existing
-  `.gitignore` edit remains separate. No push, merge, tag or publication.
+  [checklist](docs/validation/2026-12-26-coverage.md) covers 24,907 lines
+  in 157 first-party files and inventories all 277 tracked files at
+  `5c650bd`. The full release-readiness report and self-review are pending.
 - Reviewed every source range, release records, the product specification
   and blueprint. Checked 55 native Debug states, keyboard and accessibility
   flows and responsive web controls. Synthetic tasks, config file fixtures,
@@ -42,10 +48,40 @@
   The owner will handle the Homebrew upgrade. Complete the integrated checks
   and signed package verification, then record the remaining hardware gates.
   Obtain storyboard and picture approval before the respective media steps.
-- Local evidence is in `/private/tmp/lidpilot-audit-20261226`. The
-  `final-src` archive began at the 274-file checklist checkpoint and now
-  contains overlays for the three approved changes. On resumption diff
-  against the committed revision and read the newest gate entries.
+- Success is the default in the simulated website preview. The real site
+  waits for the clipboard result. WebKit passed five widths. Offscreen
+  animations were frozen, so only settled WebKit frames were checked.
+  Chromium supplied transition evidence. Native Copy Status at `5c650bd`
+  passed five simulated writes and 23 offscreen frames. Live clipboard and
+  VoiceOver speech remain untested. The visual decision log, preview and
+  evidence are under `../Deliverables/LidPilot-Engineering-Audit-20261226`
+  and the private audit folder's `ui/copy-status` and `ui/motion`.
+- Local evidence is in `/private/tmp/lidpilot-audit-20261226` (A below).
+  The clean `$A/rc25/source` clone matched all 277 tracked files and modes.
+  At `e66cccd`, 180 runtime, 36 Core, 184 with profiling, and two report
+  checks passed. Only three native app files changed before `5c650bd`.
+  The latter passed 31 hostless tests, static checks, stable asset readback,
+  six config cases and `scripts/smoke-cli.py --sustained-hooks` including
+  65 seconds of simulated renewals, terminal handling and cleanup. See
+  `$A/log/rc25-*.{log,exit}`. Only private RC preflight has run.
+- Installed build 24 logged its own 20% battery pauses twice. The second
+  was at 23:40:41 UTC on Dec 26. The override and both holds were off by
+  23:40:46. The apparent AC discrepancy reproduced only in the restricted
+  process. At 23:41:09 the same read-only probe outside it returned battery
+  for both fields. No policy change. Check actual charge before heavy work.
+- Resume with the clean ad hoc arm64 Release build and the 55-state
+  isolated Debug UI smoke on `5c650bd`. Use `$A/rc25/clean-dd`,
+  `$A/work-pkgs`, and `$A/rc25/clean-pkg-cache`. Preserve the two exit
+  records as `rc25-release` and `rc25-smoke-ui`. Review `$A/rc25/stage.py`
+  and `verify_inputs.py` before using the per-stage driver from the clone.
+  It pins the exact revision and uses a private copy of release state.
+  Verify export before notarization and verify packages before recording
+  build 25 in durable private state. No archive or submission exists yet.
+  Keep the live feed, tap and installation intact. Ask for the specific
+  attended test separately. Update verification and rollout docs, finish
+  the audit, then show the Astra Max numbered film storyboard before any
+  Blender work. Picture approval precedes ElevenLabs usage. No new film
+  or billable narration has been produced.
 
 ## 2026-12-24 — 2.0.4 publication and README
 

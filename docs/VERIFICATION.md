@@ -1,5 +1,18 @@
 # LidPilot verification
 
+## Private 2.0.5 RC1 build 25 · paused December 27, 2026
+
+Local source `5c650bd1aaa7e7344500117c807e938a7669a898` passed the
+private RC preflight, clean Debug build, 31 app tests, six hook fixtures,
+the sustained 65-second mock CLI run, static checks and public stable
+asset verification. The unchanged package inputs passed 180 runtime,
+36 Core, 184 profiling-enabled tests and two analysis checks at `e66cccd`.
+See [coverage](validation/2026-12-26-coverage.md),
+[measurements](validation/2026-12-26-performance.md) and
+[the handoff](../AGENT_NOTES.md). The final clean Release build, integrated
+native previews, signing, notarization, install and hardware acceptance
+remain pending. No new version is available through Homebrew or Sparkle.
+
 ## Published 2.0.4 build 24 · checked December 26, 2026
 
 [GitHub v2.0.4](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.4)
@@ -11,9 +24,8 @@ has the same DMG checksum. The installed Homebrew app reported build 24.
 The [distribution audit](validation/2026-12-26-distribution.md) records
 the downloads, signatures, notarization checks and temporary cask lifecycle.
 
-The local changes after this publication still need their own signed
-candidate and acceptance. The version and build in `Version.xcconfig`
-remain 2.0.4 and 24. Do not reuse that build number for a new release.
+The version at this publication was 2.0.4 build 24. Do not reuse that
+build number for a new release.
 
 ## Stable 2.0.4 build 24 · earlier preparation checkpoint · December 24, 2026
 

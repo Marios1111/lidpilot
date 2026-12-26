@@ -1,8 +1,10 @@
 # Performance investigation · December 26, 2026
 
 **Decision.** Keep event-driven command supervision, cheaper diagnostic
-loading, the early exit for disarmed hooks, the smaller CLI and compact
-hook replies. Short supervised commands returned about 32 times faster.
+loading, suppression of repeated successful renewals, the early exit for
+disarmed hooks, the smaller CLI and compact hook replies. Short supervised
+commands returned about 32 times faster. Logging one activation and 24
+routine renewals took 13–23 times less elapsed time in a file-backed trial.
 The result is specific to waiting for a process group. Startup was similar.
 Hook latency varied with concurrency. There is no measured whole-app
 speedup or battery-life estimate.
@@ -98,6 +100,38 @@ at 80 and 400 characters produced byte-identical output. It included
 combining marks, non-ASCII text, delimiters, long strings and truncated
 fields. This establishes equivalence on that corpus only.
 
+### Keeping transitions visible under load
+
+Twenty-four renewals used to fill the whole 50-row diagnostic window with
+copies of the first power check and its result. At `a30c845`, only a
+renewal of the same active, unexpired policy can defer an identical check.
+Matching success drops that repeated pair. A different outcome, interruption
+or error retains the check in order with its original time. The helper
+still receives the events and renewals.
+
+| Existing rows | Elapsed ms | CPU ms | Logical write counter | Footprint at end, MiB | Reported energy, million nJ |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 55.06 → 4.19 | 47.18 → 3.76 | 829,440 → 32,768 | 3.30 → 2.64 | 33.66 → 3.37 |
+| 80 | 122.19 → 5.81 | 60.56 → 4.63 | 1,050,624 → 53,248 | 3.42 → 2.97 | 49.85 → 3.73 |
+| 2,000 | 531.61 → 23.39 | 371.73 → 17.57 | 14,002,176 → 561,152 | 6.48 → 6.06 | 360.96 → 18.36 |
+
+These are medians for the entire 25-pair operation, six fresh processes
+per implementation and seed size in three A–B–B–A series. The optimized
+Swift harness used the two versions of `DiagnosticsStore.record` and a
+disposable file. Setup and the final reload were outside the timed interval.
+The first pair was always written. Each run checked the recent list against
+the persisted file and reloaded a subsequent check, stop and battery pause.
+Logical writes are the Darwin process counter, with no estimate of bytes
+written to the physical drive. CPU time used the host Mach timebase.
+
+In the separate app and CLI test the workload generation moved from 2 to
+26 in both builds. History fell from 50 rows to 2. A run with two previous
+manual sessions and 31 tool events retained all ten expected rows. The
+unpaired socket samples took 23.98 → 54.27 ms per hook at the median.
+A second candidate sample with accessibility observation took 28.99 ms.
+This illustrates the variability of whole-process timing. The logging
+ratio applies only to the file-backed operation.
+
 ## CLI and Agent Tasks
 
 ### Ignored events
@@ -165,8 +199,40 @@ the first tool event. All 48 finished. The 144 child events had 53.64 ms
 median and 66.59 ms p95 wall time. Each batch retained the independent
 screen session's original deadline. Disarming cleared agent workloads,
 ownership and the simulated lease, and preserved the screen hold. Final
-cleanup verified Off. A delayed child's first event deserves separate
-ordering and cancellation tests.
+cleanup verified Off.
+
+After `5af2cae`, two more independent six-batch runs each saw 48/48
+after start, 48/48 after tool use and 48/48 finished. The 144 child
+events in each run took 58.64 / 86.93 ms and 81.60 / 107.08 ms at median /
+p95. The improvement is correctness under overlap. The original screen
+deadline and final cleanup still passed. Delayed events without the
+confirmed working parent or after a stop, wait or cancellation were rejected
+in the ordering tests. An integrated launch observed the accessible Off
+label at 289.15 ms, arm in 33.49 ms, prompt in 37.95 ms and stop in 26.74 ms.
+
+### Visible preview in four states
+
+Each cell compares one 32-second Debug baseline window with one candidate
+window after the workload and logging changes. The builds precede the
+final native Copy Status feedback. Each window has eight resource samples.
+The visible panel and mock helper run in the same process. One-minute
+system load at launch differed substantially, 28.15 versus 14.20. No
+causal or statistical confidence is implied for these small differences.
+
+| State | App CPU, % of a core | Interrupt wakeups/s | Mean footprint, MiB | Energy, million nJ |
+| --- | ---: | ---: | ---: | ---: |
+| Off | 0.0096 → 0.0068 | 0.31 → 0.31 | 41.02 → 41.22 | 1.21 → 1.82 |
+| Keep Screen On | 0.346 → 0.196 | 4.16 → 4.03 | 41.50 → 41.88 | 49.81 → 56.76 |
+| Keep Mac Running | 0.307 → 0.242 | 3.94 → 4.50 | 39.87 → 40.17 | 59.00 → 75.27 |
+| 31 tool events, one per second | 5.201 → 4.805 | 12.31 → 13.09 | 40.86 → 41.13 | 1,228.83 → 1,527.01 |
+
+CPU was lower, while footprint and reported energy were higher in all
+four windows. Wakeups rose in two. The separately launched CLI reported
+82.55 → 62.60 ms median wall time, 156.22 → 111.89 ms p95 and 15.94 →
+11.24 ms median CPU per event. Both runs advanced every sequence, kept
+the expected mock hold throughout and ended Off. These short observations
+do not establish an overall energy or memory improvement. Measure a
+quiet signed installation before claiming one.
 
 ## Installed evidence and limits
 
