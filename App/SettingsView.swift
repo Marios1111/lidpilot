@@ -27,6 +27,28 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
 }
 
+/// Keep the disclosure label and its controls independently reachable by keyboard and VoiceOver.
+private struct SettingsDisclosureStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                configuration.isExpanded.toggle()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: configuration.isExpanded ? "chevron.down" : "chevron.right")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .frame(width: 11).accessibilityHidden(true)
+                    configuration.label
+                    Spacer(minLength: 0)
+                }.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(configuration.isExpanded ? "Expanded" : "Collapsed")
+            if configuration.isExpanded { configuration.content }
+        }
+    }
+}
+
 private struct SettingsSidebar: View {
     @Binding var section: SettingsSection
     @FocusState private var focus: SettingsSection?
@@ -138,6 +160,7 @@ struct SettingsView: View {
                 }
                 .id(section)
                 .formStyle(.grouped).scrollContentBackground(.hidden)
+                .disclosureGroupStyle(SettingsDisclosureStyle())
             }.frame(width: 511)
         }
         .frame(height: 600)
