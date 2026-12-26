@@ -137,16 +137,19 @@ public enum SessionPhase: String, Codable, Sendable {
 
     public func start(mode: Mode, duration: SessionDuration, policy: SafetyPolicy) async {
         guard canStart else { return }
+        let token = generation
         do {
             try policy.validate()
             let end: SessionDeadline
             if let current = manualDeadline, !current.isExpired(at: clock.now()) { end = current }
             else { end = try SessionDeadline(duration: duration, clock: clock.now()) }
-            try preflight(mode: mode, policy: policy, requireOpenLid: mode.needsHelper)
+            try await admitStart(mode: mode, policy: policy, agent: false)
             manualDeadline = end
             manualMode = mode
             await applyRequests(policy: policy)
         } catch {
+            // A safety stop has already published cleanup or recovery.
+            guard token == generation else { return }
             if hasSession { message = error.localizedDescription }
             else { publish(.paused, error.localizedDescription) }
         }
@@ -184,10 +187,20 @@ public enum SessionPhase: String, Codable, Sendable {
         guard event.source == .command ? (explicitStart || existing != nil) : integrationsArmed else {
             throw RuntimeFailure.unavailable("Agent tasks are off. Turn them on in the menu bar or with lidpilot tasks arm.")
         }
-        if event.state == .working && existing == nil {
-            try preflight(mode: mode, policy: policy, requireOpenLid: mode.needsHelper)
-        }
         try policy.validate()
+        if event.state == .working {
+            // Resuming an inactive agent after grace or staleness also requires
+            // admission. Do not treat a replay or a live update as a new start.
+            let resuming = existing.map { record in
+                guard event.source != .command, event.sequence > record.sequence, event.eventID != record.lastEventID,
+                      record.state != .finished, record.state != .failed else { return false }
+                let now = clock.now()
+                return !record.isHolding(at: now) && !record.hardDeadline.isExpired(at: now)
+            } ?? false
+            if existing == nil || resuming {
+                try await admitStart(mode: mode, policy: policy, agent: event.source != .command)
+            }
+        }
         // The registry validates before committing any change. Mutating it in
         // place avoids copying every retained record for each event.
         guard try workloads.apply(event, mode: mode, options: options, at: clock.now()) else {
@@ -258,11 +271,36 @@ public enum SessionPhase: String, Codable, Sendable {
         }
     }
 
-    private func preflight(mode: Mode, policy: SafetyPolicy, requireOpenLid: Bool) throws {
-        try policy.validate()
+    /// A rejected start also carries a fresh safety reading for existing holds.
+    /// Never leave an unsafe plan running until the next scheduled heartbeat.
+    private func admitStart(mode: Mode, policy: SafetyPolicy, agent: Bool) async throws {
         let snapshot = sampler.sample(flag: helperState?.flag ?? .unknown)
+        let now = clock.now()
+        if let request {
+            do { try checkSafety(snapshot, for: request, at: now) }
+            catch {
+                await stop(reason: error.localizedDescription, safety: true)
+                throw error
+            }
+        }
+        do {
+            try preflight(mode: mode, policy: policy, snapshot: snapshot, at: now, requireOpenLid: mode.needsHelper)
+        } catch {
+            // An open-lid admission rule alone must not interrupt a safe lease
+            // that is already running with the lid closed.
+            if agent, !(snapshot.lid == .closed && request?.mode.needsHelper == true) {
+                if hasSession { await disarmWorkloads() }
+                else { await stop(reason: error.localizedDescription, safety: true) }
+            }
+            throw error
+        }
+    }
+
+    private func preflight(mode: Mode, policy: SafetyPolicy, snapshot: PowerSnapshot, at now: ClockSample,
+                           requireOpenLid: Bool) throws {
+        try policy.validate()
         observation = snapshot
-        if let reason = policy.evaluate(snapshot: snapshot, mode: mode, clock: clock.now(), requireOpenLid: requireOpenLid) {
+        if let reason = policy.evaluate(snapshot: snapshot, mode: mode, clock: now, requireOpenLid: requireOpenLid) {
             throw RuntimeFailure.unavailable(Self.explanation(reason))
         }
         if mode.needsHelper && !helperAvailable {
@@ -318,7 +356,8 @@ public enum SessionPhase: String, Codable, Sendable {
         await enqueue { [self] in
             guard token == generation else { return }
             do {
-                try preflight(mode: plan.mode, policy: plan.policy,
+                let snapshot = sampler.sample(flag: helperState?.flag ?? .unknown)
+                try preflight(mode: plan.mode, policy: plan.policy, snapshot: snapshot, at: clock.now(),
                               requireOpenLid: plan.mode.needsHelper && (!helperMayOwn || priorExpired))
                 guard !plan.needsRecalculation(at: clock.now()) else { recalculate = true; return }
 

@@ -15,6 +15,7 @@ final class TestPlatform: RuntimeClock, PowerSampling, SleepFlagControlling, Rec
     var replacementBootID = "restarted-boot"
     var flag: FlagState = .off
     var power: PowerSource = .external
+    var batteryPercent: Int? = 70
     var lid: LidState = .open
     var thermal: ThermalLevel = .nominal
     var record: RecoveryRecord?
@@ -43,7 +44,7 @@ final class TestPlatform: RuntimeClock, PowerSampling, SleepFlagControlling, Rec
     }
     func sample(flag: FlagState) -> PowerSnapshot {
         time += sampleLatency
-        return PowerSnapshot(sampledAt: now(), lid: lid, power: power, batteryPercent: 70, thermal: thermal,
+        return PowerSnapshot(sampledAt: now(), lid: lid, power: power, batteryPercent: batteryPercent, thermal: thermal,
                       lowPowerMode: false, externalDisplayCount: 0, sleepDisabled: flag)
     }
     func read() throws -> FlagState {

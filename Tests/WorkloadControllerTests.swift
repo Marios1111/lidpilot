@@ -260,6 +260,111 @@ import LidPilotCore
         #expect(c.protectedWorkloads.isEmpty && c.manualMode == .display)
     }
 
+    @Test(arguments: [ThermalLevel.serious, .critical, .unknown])
+    func blockedFirstTurnRequiresExplicitRearm(thermal: ThermalLevel) async throws {
+        let (c, p, a, t) = setup()
+        try c.armWorkloads()
+        p.thermal = thermal
+        let signal = HookSignal(source: .codex, adapterVersion: "0.154.0", eventName: "UserPromptSubmit",
+                                sessionID: "session", turnID: "one", invocationID: "first", capturedAt: p.now().wallDate)
+        func send() async throws {
+            try await c.handleHook(signal, mode: .closed, policy: SafetyPolicy(), options: WorkloadOptions())
+        }
+        await #expect(throws: (any Error).self) { try await send() }
+        #expect(!c.integrationsArmed && c.phase == .paused && c.workloads.records.isEmpty)
+        p.thermal = .nominal
+        await #expect(throws: (any Error).self) { try await send() }
+        #expect(t.requests.isEmpty && a.state == .off)
+        try c.armWorkloads()
+        try await send()
+        #expect(c.phase == .active && p.flag == .on)
+        await c.stop()
+    }
+
+    @Test func blockedClosedTurnLeavesIndependentSafeScreenAndCommandIntact() async throws {
+        let (c, p, a, t) = setup()
+        await c.start(mode: .display, duration: .seconds(300), policy: SafetyPolicy())
+        let end = c.manualDeadline
+        try await c.handleWorkload(event(p, id: "supervised"), mode: .display, policy: SafetyPolicy(),
+                                   options: WorkloadOptions(), explicitStart: true)
+        try c.armWorkloads()
+        p.power = .battery
+        await #expect(throws: (any Error).self) {
+            try await c.handleWorkload(event(p, id: "blocked", source: .claude), mode: .closed,
+                                       policy: SafetyPolicy(), options: WorkloadOptions())
+        }
+        #expect(!c.integrationsArmed && c.phase == .active && c.manualDeadline == end)
+        #expect(c.protectedWorkloads.map(\.source) == [.command])
+        #expect(a.state.display == .on && t.requests.isEmpty && p.flag == .off)
+        await c.stop()
+    }
+
+    @Test func blockedResumeAfterWaitingDoesNotEndIndependentScreenSession() async throws {
+        let (c, p, a, _) = setup()
+        await c.start(mode: .display, duration: .seconds(300), policy: SafetyPolicy())
+        try c.armWorkloads()
+        for (index, state) in [WorkloadState.working, .waiting].enumerated() {
+            try await c.handleWorkload(event(p, id: "agent", sequence: UInt64(index + 1), state: state, source: .codex),
+                                       mode: .closed, policy: SafetyPolicy(), options: WorkloadOptions(waitingGrace: 30))
+        }
+        p.time += 31
+        await c.reconcile()
+        #expect(p.flag == .off && c.effectiveMode == .display)
+        p.power = .battery
+        await #expect(throws: (any Error).self) {
+            try await c.handleWorkload(event(p, id: "agent", sequence: 3, source: .codex), mode: .closed,
+                                       policy: SafetyPolicy(), options: WorkloadOptions())
+        }
+        #expect(!c.integrationsArmed && c.phase == .active && a.state.display == .on)
+        #expect(c.manualRemaining == 269 && c.workloads.records.isEmpty && p.flag == .off)
+        await c.stop()
+    }
+
+    @Test func deniedNewStartWithLidClosedDoesNotInterruptASafeExistingLease() async throws {
+        let (c, p, _, t) = setup()
+        try c.armWorkloads()
+        try await c.handleWorkload(event(p, id: "first", source: .codex), mode: .closed,
+                                   policy: SafetyPolicy(), options: WorkloadOptions())
+        p.lid = .closed
+        await #expect(throws: (any Error).self) {
+            try await c.handleWorkload(event(p, id: "second", source: .codex), mode: .closed,
+                                       policy: SafetyPolicy(), options: WorkloadOptions())
+        }
+        #expect(c.integrationsArmed && c.protectedWorkloads.map(\.turnID) == ["first"])
+        #expect(p.flag == .on && t.requests.map(\.operation) == [.acquire])
+        await c.stop()
+    }
+
+    @Test(arguments: [20, 19, nil] as [Int?])
+    func blockedTurnImmediatelyReleasesUnsafeHoldsAtOrBelowFloorOrWithoutReading(battery: Int?) async throws {
+        let (c, p, a, t) = setup()
+        let policy = SafetyPolicy(allowBattery: true)
+        await c.start(mode: .smart, duration: .seconds(300), policy: policy)
+        try c.armWorkloads()
+        try await c.handleWorkload(event(p, id: "first", source: .codex), mode: .closed,
+                                   policy: policy, options: WorkloadOptions())
+        #expect(p.flag == .on)
+        p.power = .battery
+        p.batteryPercent = battery
+        await #expect(throws: (any Error).self) {
+            try await c.handleWorkload(event(p, id: "second", source: .claude), mode: .closed,
+                                       policy: policy, options: WorkloadOptions())
+        }
+        #expect(c.phase == .paused && !c.integrationsArmed && c.manualMode == nil)
+        #expect(c.workloads.records.isEmpty && a.state == .off && p.flag == .off)
+        #expect(t.requests.last?.operation == .release)
+    }
+
+    @Test func rejectedManualModeChangeDoesNotLeaveUnsafeHoldUntilHeartbeat() async throws {
+        let (c, p, a, _) = setup()
+        try c.armWorkloads()
+        await c.start(mode: .smart, duration: .seconds(300), policy: SafetyPolicy())
+        p.thermal = .serious
+        await c.start(mode: .display, duration: .seconds(300), policy: SafetyPolicy())
+        #expect(c.phase == .paused && !c.integrationsArmed && !c.hasSession)
+        #expect(a.state == .off && p.flag == .off)
+    }
+
     @Test func safetyAndUpdateBarrierApplyToEveryRequest() async throws {
         let (c, p, a, _) = setup()
         try c.armWorkloads()
