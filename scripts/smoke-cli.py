@@ -7,6 +7,7 @@ from pathlib import Path
 import pty
 import select
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -46,6 +47,26 @@ def hook(event, turn="turn", **fields):
                "prompt": "DO-NOT-EXPORT", "transcript_path": "/private/DO-NOT-EXPORT", **fields}
     result = invoke("hook", "codex", "--adapter-version", "0.154.0", payload=json.dumps(payload))
     assert result.stdout.strip() == "{}"
+
+
+def hook_reply(*, compact):
+    # Inspect the actual legacy and compact responses. Provider stdout is
+    # intentionally neutral in both cases. Swift Date uses the 2001 epoch.
+    now = time.time() - 978307200
+    event = dict(source="codex", adapterVersion="0.154.0", eventName="SessionStart",
+                 sessionID="reply-test", capturedAt=now, nonce=str(uuid.uuid4()))
+    request = dict(schemaVersion=1, operation="hook", sentAt=now, hook=event)
+    if compact:
+        request["omitHookStatus"] = True
+    data = json.dumps(request).encode()
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(2)
+        client.connect(str(endpoint))
+        client.sendall(len(data).to_bytes(4, "big") + data)
+        with client.makefile("rb") as stream:
+            length = int.from_bytes(stream.read(4), "big")
+            assert 0 < length <= 256 * 1024
+            return json.loads(stream.read(length))
 
 
 def tty_command(command, input_bytes, expected, *, expect_pause=False):
@@ -115,6 +136,8 @@ with tempfile.TemporaryDirectory(prefix="lidpilot-cli-smoke-", dir="/private/tmp
             with (bundle / "Contents/Info.plist").open("rb") as info:
                 expected_build = plistlib.load(info)["CFBundleVersion"]
             assert status()["appBuild"] == expected_build
+            blocked = hook_reply(compact=True)
+            assert blocked["code"] == 78 and "status" not in blocked
             started = json.loads(invoke("start", "--mode", "display", "--for", "30s").stdout)["status"]
             assert started["effectiveMode"] == "display"
             invoke("run", "--mode", "closed", "--", "/bin/sh", "-c", "exit 23", expected=23)
@@ -126,6 +149,10 @@ with tempfile.TemporaryDirectory(prefix="lidpilot-cli-smoke-", dir="/private/tmp
             assert status()["phase"] == "off"
             hook("UserPromptSubmit")
             hook("SubagentStart", agent_id="child")
+            legacy = hook_reply(compact=False)
+            compact = hook_reply(compact=True)
+            assert legacy["code"] == compact["code"] == 0 and legacy["message"] == compact["message"]
+            assert len(legacy["status"]["workloads"]) == 2 and "status" not in compact
             hook("PermissionRequest")
             waiting = status()
             assert any(r["state"] == "waiting" for r in waiting["workloads"]), waiting

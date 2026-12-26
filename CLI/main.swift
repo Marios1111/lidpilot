@@ -21,7 +21,9 @@ enum CLI {
             if case let .hook(source, version) = try? CLICommand.parse(arguments),
                let input = boundedInput(),
                let signal = try? HookSignal.decodeProvider(input, source: source, version: version) {
-                _ = try? LocalControl.send(ControlRequest(.hook, hook: signal), path: endpoint, timeout: 0.5)
+                var request = ControlRequest(.hook, hook: signal)
+                request.omitHookStatus = true
+                _ = try? LocalControl.send(request, path: endpoint, timeout: 0.5)
             }
             return 0
         }

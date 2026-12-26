@@ -19,6 +19,9 @@ public struct ControlRequest: Codable, Sendable {
     public var seconds: Double?
     public var event: WorkloadEvent?
     public var hook: HookSignal?
+    /// Optional for compatibility with existing clients. Hook adapters only
+    /// need a receipt, even when many other workloads are active.
+    public var omitHookStatus: Bool?
     public var sentAt = Date()
 
     public init(_ operation: ControlOperation, mode: Mode? = nil, seconds: Double? = nil,
@@ -28,7 +31,8 @@ public struct ControlRequest: Codable, Sendable {
     }
 
     public func validate(now: Date = Date()) throws {
-        guard schemaVersion == 1, sentAt.timeIntervalSinceReferenceDate.isFinite,
+        guard schemaVersion == 1, omitHookStatus == nil || operation == .hook,
+              sentAt.timeIntervalSinceReferenceDate.isFinite,
               (-5...60).contains(now.timeIntervalSince(sentAt)) else { throw ControlError.invalid }
         switch operation {
         case .start:

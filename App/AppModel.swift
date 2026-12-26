@@ -498,7 +498,9 @@ enum DurationChoice: String, CaseIterable, Identifiable {
 
     func handleControl(_ request: ControlRequest) async -> ControlReply {
         func reply(_ code: ControlCode, _ text: String? = nil, diagnostics entries: [DiagnosticEntry]? = nil) -> ControlReply {
-            ControlReply(code: code, message: text ?? controller.message, status: ControlStatus(controller: controller), diagnostics: entries)
+            let omitStatus = request.operation == .hook && request.omitHookStatus == true
+            return ControlReply(code: code, message: text ?? controller.message,
+                                status: omitStatus ? nil : ControlStatus(controller: controller), diagnostics: entries)
         }
         guard cliEnabled else { return reply(.blocked, "CLI control is disabled.") }
         do { try request.validate() } catch { return reply(.invalidInput) }
