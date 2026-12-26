@@ -1,6 +1,21 @@
 # LidPilot verification
 
-## Stable 2.0.4 build 24 · local preparation only · December 24, 2026
+## Published 2.0.4 build 24 · checked December 26, 2026
+
+[GitHub v2.0.4](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.4)
+points to `9f4260849150e2382712327d49144ae96294122f`. The December 24
+publication supersedes the preparation record below. The stable website,
+feed and manifest were served from the December 24 release. The published
+[tap at 04e46f9](https://github.com/Marios1111/homebrew-tap/commit/04e46f97e636b32f330517173378561c77c51382)
+has the same DMG checksum. The installed Homebrew app reported build 24.
+The [distribution audit](validation/2026-12-26-distribution.md) records
+the downloads, signatures, notarization checks and temporary cask lifecycle.
+
+The local changes after this publication still need their own signed
+candidate and acceptance. The version and build in `Version.xcconfig`
+remain 2.0.4 and 24. Do not reuse that build number for a new release.
+
+## Stable 2.0.4 build 24 · earlier preparation checkpoint · December 24, 2026
 
 Proposed tag source `9f4260849150e2382712327d49144ae96294122f`.
 No app, runtime, CLI, core or helper source drift from tested RC1. The stable
@@ -286,7 +301,7 @@ public key. DMG SHA-256:
 `f8b607bf3016f5f9dd12ab067703b327093c6f054e4e01bdd472246a48f06349`;
 update ZIP SHA-256:
 `5f7683c97f844cbe26b609182255a96b3325a413c127bcd8b3214f4e6a7488fd`.
-Exact hashes are in `website/updates/manifest.json`.
+Exact hashes are in the [2.0.3 release manifest](https://github.com/Marios1111/lidpilot/releases/download/v2.0.3/manifest.json).
 
 At the publication checkpoint, the locally installed signed test candidate was
 also 2.0.3/build 21, with its hashes in the dated record and build 20 retained
@@ -408,9 +423,11 @@ On Mac16,13 with 24 GiB RAM, macOS 27.2 (26B118), external power and no external
 display, a four-minute Follow Lid session began at approximately **21:24:16
 Athens time**. Both system/display holds and the owned override were verified.
 Read-only sampling recorded 240 timestamps over 239.754 seconds, with a maximum
-gap of **1.054 seconds**. Lid closure appeared in the macOS log at 21:25:24;
-five-second lid sampling recorded **170 consecutive closed samples spanning
-169.507 seconds**, all with SleepDisabled=1. No display-dim lock request or
+gap of **1.054 seconds**. Lid closure appeared in the macOS log at 21:25:24.
+The record reports **170 consecutive closed samples spanning
+169.507 seconds**, all with SleepDisabled=1. The original five-second sampling
+description conflicts with that count and span. The lid sampling interval
+remains unverified. No display-dim lock request or
 locked-session event appeared during the active test interval. Codex continued
 issuing the read-only sampling/log tools while the lid was closed; no app status
 poll was used to renew protection during that interval.
