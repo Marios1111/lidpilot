@@ -28,14 +28,53 @@ struct ShortcutBinding: Equatable {
     let modifiers: UInt32
     let keyLabel: String
 
-    var label: String {
+    init(keyCode: UInt16, modifiers: UInt32, keyLabel: String) {
+        self.keyCode = keyCode
+        self.modifiers = modifiers
+        self.keyLabel = Self.keyName(for: keyCode, characters: keyLabel)
+    }
+
+    // Key events can contain whitespace, control characters or a private-use
+    // glyph. Resolve those keys by physical code, including older saved chords.
+    static func keyName(for keyCode: UInt16, characters: String?) -> String {
+        switch keyCode {
+        case UInt16(kVK_Space): return "Space"
+        case UInt16(kVK_Return): return "Return"
+        case UInt16(kVK_ANSI_KeypadEnter): return "Enter"
+        case UInt16(kVK_ANSI_KeypadClear): return "Clear"
+        case UInt16(kVK_Tab): return "Tab"
+        case UInt16(kVK_Escape): return "Escape"
+        case UInt16(kVK_Delete): return "Delete"
+        case UInt16(kVK_ForwardDelete): return "Forward Delete"
+        case UInt16(kVK_Help): return "Help"
+        case UInt16(kVK_Home): return "Home"
+        case UInt16(kVK_End): return "End"
+        case UInt16(kVK_PageUp): return "Page Up"
+        case UInt16(kVK_PageDown): return "Page Down"
+        case UInt16(kVK_LeftArrow): return "Left Arrow"
+        case UInt16(kVK_RightArrow): return "Right Arrow"
+        case UInt16(kVK_UpArrow): return "Up Arrow"
+        case UInt16(kVK_DownArrow): return "Down Arrow"
+        default: break
+        }
+        let functionKeys = [kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7, kVK_F8, kVK_F9, kVK_F10,
+                            kVK_F11, kVK_F12, kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20]
+        if let index = functionKeys.firstIndex(where: { UInt16($0) == keyCode }) { return "F\(index + 1)" }
+        let text = characters?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? "Key \(keyCode)" : text.uppercased()
+    }
+
+    var label: String { chord(spoken: false) }
+    var spokenLabel: String { chord(spoken: true) }
+
+    private func chord(spoken: Bool) -> String {
         var parts: [String] = []
-        if modifiers & UInt32(cmdKey) != 0 { parts.append("⌘") }
-        if modifiers & UInt32(optionKey) != 0 { parts.append("⌥") }
-        if modifiers & UInt32(controlKey) != 0 { parts.append("⌃") }
-        if modifiers & UInt32(shiftKey) != 0 { parts.append("⇧") }
+        if modifiers & UInt32(cmdKey) != 0 { parts.append(spoken ? "Command" : "⌘") }
+        if modifiers & UInt32(optionKey) != 0 { parts.append(spoken ? "Option" : "⌥") }
+        if modifiers & UInt32(controlKey) != 0 { parts.append(spoken ? "Control" : "⌃") }
+        if modifiers & UInt32(shiftKey) != 0 { parts.append(spoken ? "Shift" : "⇧") }
         parts.append(keyLabel)
-        return parts.joined()
+        return parts.joined(separator: spoken ? " " : "")
     }
 
     fileprivate var isAllowed: Bool {
@@ -135,8 +174,7 @@ struct ShortcutBinding: Equatable {
     func setShortcut(for action: ShortcutAction, keyCode: UInt16,
                      modifiers: NSEvent.ModifierFlags, keyLabel: String) -> Bool {
         let carbonModifiers = Self.carbonModifiers(from: modifiers)
-        let binding = ShortcutBinding(keyCode: keyCode, modifiers: carbonModifiers,
-                                      keyLabel: keyLabel.isEmpty ? "Key \(keyCode)" : keyLabel.uppercased())
+        let binding = ShortcutBinding(keyCode: keyCode, modifiers: carbonModifiers, keyLabel: keyLabel)
         guard binding.isAllowed else {
             error = "Use Command with another modifier, or Control + Option, and a key."
             return false
@@ -260,7 +298,7 @@ struct ShortcutBinding: Equatable {
                   modifierNumber.int64Value >= 0,
                   modifierNumber.int64Value <= Int64(UInt32.max) else { continue }
             let binding = ShortcutBinding(keyCode: keyCode, modifiers: modifierNumber.uint32Value,
-                                          keyLabel: fields["keyLabel"] as? String ?? "Key \(keyCode)")
+                                          keyLabel: fields["keyLabel"] as? String ?? "")
             guard binding.isAllowed else { continue }
             result[action] = binding
         }
@@ -323,13 +361,15 @@ struct ShortcutSettingsView: View {
                         Button("Cancel") { recording = nil }
                             .accessibilityLabel("Cancel recording \(action.title) shortcut")
                     } else {
-                        Button(shortcuts.shortcut(for: action)?.label ?? "Set Shortcut") {
+                        let shortcut = shortcuts.shortcut(for: action)
+                        Button(shortcut?.label ?? "Set Shortcut") {
                             recording = action
                         }
-                        .accessibilityLabel("\(shortcuts.shortcut(for: action) == nil ? "Set" : "Change") shortcut for \(action.title)")
+                        .accessibilityLabel("\(shortcut == nil ? "Set" : "Change") shortcut for \(action.title)")
+                        .accessibilityValue(shortcut?.spokenLabel ?? "Not set")
                         .accessibilityHint("Record a global keyboard shortcut. Command must be paired with another modifier, or use Control and Option.")
 
-                        if shortcuts.shortcut(for: action) != nil {
+                        if shortcut != nil {
                             Button("Clear") { shortcuts.clearShortcut(for: action) }
                                 .accessibilityLabel("Clear \(action.title) shortcut")
                         }
@@ -403,8 +443,7 @@ private struct ShortcutCaptureField: NSViewRepresentable {
             onCancel?()
             return
         }
-        let keyLabel = event.charactersIgnoringModifiers?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        onCapture?(event.keyCode, event.modifierFlags, keyLabel)
+        onCapture?(event.keyCode, event.modifierFlags, event.charactersIgnoringModifiers ?? "")
     }
 
     override func draw(_ dirtyRect: NSRect) {

@@ -4,6 +4,24 @@ import LidPilotCore
 import LidPilotRuntime
 
 @MainActor final class SessionPresentationTests: XCTestCase {
+    func testSpecialShortcutKeysHaveReadableAndSpokenNamesAfterReload() throws {
+        let suite = "com.lidpilot.ShortcutNames.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let shortcuts = GlobalShortcuts(defaults: defaults, enabled: false) { _ in }
+        XCTAssertTrue(shortcuts.setShortcut(for: .openPanel, keyCode: 49, modifiers: [.command, .option], keyLabel: " "))
+        let saved = GlobalShortcuts(defaults: defaults, enabled: false) { _ in }
+        let binding = try XCTUnwrap(saved.shortcut(for: .openPanel))
+        XCTAssertEqual(binding.label, "⌘⌥Space")
+        XCTAssertEqual(binding.spokenLabel, "Command Option Space")
+        XCTAssertEqual(ShortcutBinding.keyName(for: 49, characters: "Key 49"), "Space")
+        XCTAssertEqual(ShortcutBinding.keyName(for: 36, characters: "\r"), "Return")
+        XCTAssertEqual(ShortcutBinding.keyName(for: 123, characters: "\u{F702}"), "Left Arrow")
+        XCTAssertEqual(ShortcutBinding.keyName(for: 122, characters: nil), "F1")
+        XCTAssertEqual(ShortcutBinding.keyName(for: 0, characters: "a"), "A")
+        XCTAssertEqual(ShortcutBinding.keyName(for: 0, characters: "α"), "Α")
+    }
+
     func testExternalManualSessionOverridesPreferenceOnlyWhileRunning() async {
         let (controller, _) = makeTestSession()
         func panel() -> SessionPresentation {
