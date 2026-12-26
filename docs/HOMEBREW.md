@@ -10,9 +10,10 @@ The cask is generated from the final release manifest and the exact local DMG
 whose SHA-256 is recorded there. The generator accepts only a non-profiled
 stable release with approved hardware validation, validates the versioned
 GitHub Release asset URL, and hashes the DMG again before rendering the cask.
-This is consistency checking, not provenance verification: it does not
-authenticate the manifest or independently verify Developer ID signing,
-notarization, or Gatekeeper acceptance. Those remain release-pipeline and
+Both the tag and the filename use Homebrew's `#{version}` interpolation so
+Homebrew can distinguish releases. The cask pins the full DMG checksum.
+These checks do not authenticate the manifest or independently verify
+Developer ID signing, notarization or Gatekeeper acceptance. Those remain release-pipeline and
 supported-Mac checks. After publishing a release, fetch the GitHub DMG back and
 compare its SHA-256 to the manifest before publishing or announcing the cask.
 
@@ -37,14 +38,9 @@ ruby scripts/generate_homebrew_cask.rb \
 brew install --cask Marios1111/tap/lidpilot
 ```
 
-Or add the tap once and use the short command:
-
-```sh
-brew tap Marios1111/tap
-brew install --cask lidpilot
-```
-
-This is the project tap, not a claim of inclusion in Homebrew’s official Cask repository.
+Review the [project cask](https://github.com/Marios1111/homebrew-tap/blob/HEAD/Casks/lidpilot.rb)
+before installing. Using the full name grants trust to that cask. Adding the
+tap alone may leave the short name unavailable. See [Homebrew tap trust](https://docs.brew.sh/Tap-Trust).
 
 The output file must not already exist. The generator refuses RCs, profile
 builds, unapproved hardware validation, malformed release metadata, mismatched

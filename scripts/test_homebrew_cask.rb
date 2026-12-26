@@ -55,7 +55,15 @@ Dir.mktmpdir("lidpilot-homebrew-test-") do |directory|
   assert(output.include?("cask \"lidpilot\" do"), "generated cask token")
   assert(output.include?("version \"#{version}\""), "generated stable version")
   assert(output.include?("sha256 \"#{digest}\""), "generated verified DMG checksum")
-  assert(output.include?("url \"#{download_url}\""), "generated immutable DMG URL")
+  url_template = output[/^\s*url "([^"]+)"$/, 1]
+  assert(url_template, "missing cask URL")
+  # Homebrew classifies literal URLs as unversioned. The declared version
+  # must control both the release tag and the exact DMG filename.
+  [version, "12.34.56"].each do |declared_version|
+    actual = url_template.gsub('#{version}', declared_version)
+    expected = download_url.gsub(version, declared_version)
+    assert(actual == expected, "generated DMG URL must follow the cask version")
+  end
   assert(output.include?("auto_updates true"), "Sparkle-owned update declaration")
   assert(output.include?("depends_on arch: :arm64"), "Apple Silicon requirement")
   assert(output.include?("depends_on macos: :sequoia"), "macOS 15 requirement")

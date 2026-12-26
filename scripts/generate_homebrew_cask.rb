@@ -118,12 +118,15 @@ module HomebrewCaskGenerator
   end
 
   def render_cask(version:, sha256:, download_url:)
+    # Homebrew recognizes a versioned URL by its interpolation. The immutable
+    # URL and DMG hash have already been checked against the release manifest.
+    versioned_url = download_url.gsub(version, '#{version}')
     <<~CASK
       cask "lidpilot" do
         version "#{version}"
         sha256 "#{sha256}"
 
-        url "#{download_url}"
+        url "#{versioned_url}"
         name "LidPilot"
         desc "Control bounded keep-awake sessions from the menu bar"
         homepage "#{HOMEPAGE_URL}"
@@ -135,10 +138,12 @@ module HomebrewCaskGenerator
         app "LidPilot.app"
 
         caveats <<~EOS
-          Before Homebrew removes or replaces LidPilot, use the app to confirm Turn Off,
-          disable Launch at login, remove the helper in Settings → Helper & Recovery,
-          wait for LidPilot to confirm removal, then quit normally. Removing the app
-          directly through Homebrew without this cleanup is unsupported.
+          Keep the lid open. Turn off Agent Tasks and all sessions. Wait for Off
+          and resolve any recovery warning. For uninstall only, remove LidPilot
+          hooks and the CLI link while the app is installed. Keep them for upgrades.
+          Disable Launch at login. In Settings → Helper & Recovery, remove the helper
+          if installed and wait for confirmation. Quit LidPilot before replacement
+          or removal. Homebrew cannot perform this cleanup for you.
         EOS
       end
     CASK
