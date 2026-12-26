@@ -4,6 +4,24 @@ import Testing
 @testable import LidPilotRuntime
 
 struct DiagnosticLogTests {
+    @Test func eachSensitiveTokenIsRedactedEvenWithoutOtherDelimiters() {
+        let cases = [
+            ("Read /tmp/fixture", "Read [path]"),
+            ("Read ~fixture", "Read [path]"),
+            ("https://fixture.invalid", "[url]"),
+            ("USER=fixture", "[redacted]"),
+            ("prompt: fixture\nother text", "[redacted]"),
+            ("device.LOCAL.", "[host]."),
+            ("📄\u{301} /Users/example/private", "📄\u{301} [path]"),
+            ("Power restored.", "Power restored.")
+        ]
+        for (input, expected) in cases {
+            #expect(DiagnosticLog.redact(input, limit: 400) == expected)
+        }
+        #expect(DiagnosticLog.redact(String(repeating: "δ", count: 300), limit: 400).utf8.count == 512)
+        #expect(DiagnosticLog.redact("Check battery.", limit: 5) == "Check")
+    }
+
     @Test func quotedPathsAndMultiwordValuesAreFullyRedactedOnLoadAndRecord() throws {
         let folder = try TestFolder()
         defer { folder.remove() }

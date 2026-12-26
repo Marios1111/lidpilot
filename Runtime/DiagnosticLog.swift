@@ -135,8 +135,22 @@ public struct DiagnosticLog: Sendable {
     /// Removes common local paths, URLs, host/user labels, and workload-like
     /// values before the bounded message is retained.
     internal static func redact(_ value: String, limit: Int) -> String {
-        var result = boundedUTF8Prefix(value, maximumBytes: maximumInputUTF8Bytes)
-        result = result.replacingOccurrences(
+        let bounded = boundedUTF8Prefix(value, maximumBytes: maximumInputUTF8Bytes)
+        let result = removingSensitiveValues(from: bounded)
+        let outputBytes = limit <= maximumStateCharacters ? maximumStateUTF8Bytes : maximumMessageUTF8Bytes
+        return boundedUTF8Prefix(String(result.prefix(limit)), maximumBytes: outputBytes)
+    }
+
+    private static func removingSensitiveValues(from value: String) -> String {
+        // Every pattern below requires one of these ASCII delimiters. A
+        // sentence-ending period cannot start ".local". Scan bytes so that
+        // combining marks cannot hide a delimiter inside a grapheme cluster.
+        let bytes = value.utf8
+        guard bytes.contains(UInt8(ascii: "/")) || bytes.contains(UInt8(ascii: "~")) ||
+              bytes.contains(UInt8(ascii: ":")) || bytes.contains(UInt8(ascii: "=")) ||
+              bytes.dropLast().contains(UInt8(ascii: ".")) else { return value }
+
+        var result = value.replacingOccurrences(
             of: #"(?i)\b(?:https?|file)://[^\s,;]+"#,
             with: "[url]",
             options: .regularExpression
@@ -163,9 +177,7 @@ public struct DiagnosticLog: Sendable {
             with: "[host]",
             options: .regularExpression
         )
-        result = String(result.prefix(limit))
-        let outputBytes = limit <= maximumStateCharacters ? maximumStateUTF8Bytes : maximumMessageUTF8Bytes
-        return boundedUTF8Prefix(result, maximumBytes: outputBytes)
+        return result
     }
 
     private static func boundedUTF8Prefix(_ value: String, maximumBytes: Int) -> String {
