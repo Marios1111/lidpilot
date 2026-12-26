@@ -1,59 +1,234 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>LidPilot — Your Mac. On your time.</title>
-  <meta name="description" content="A quiet, native Mac menu-bar utility. Keep your screen ready for a lecture or your Mac running through a long task. Free, open source, no account, no analytics.">
-  <meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f6f7f9">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LidPilot — Keep your Mac awake, open or closed</title>
+  <meta name="description" content="Keep a build running with your MacBook closed, or keep your screen on for a lecture. A free, open-source menu bar app for Apple silicon MacBooks.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e1edf6">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101e36">
   <link rel="canonical" href="https://lidpilot.app/">
-  <meta property="og:title" content="LidPilot — Your Mac. On your time."><meta property="og:description" content="Stay with the lecture. Leave the work running. A native Mac utility, free and open source."><meta property="og:type" content="website"><meta property="og:url" content="https://lidpilot.app/"><meta property="og:image" content="https://lidpilot.app/assets/film-poster.jpg">
-  <link rel="icon" type="image/png" href="assets/icon-light.png"><link rel="stylesheet" href="styles.css"><script src="site.js" defer></script>
+  <meta property="og:title" content="LidPilot — Keep your Mac awake, open or closed">
+  <meta property="og:description" content="Keep your screen on for a lecture or let a build run with the lid closed. Free and open source for macOS.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://lidpilot.app/">
+  <meta property="og:image" content="https://lidpilot.app/assets/film-poster.jpg">
+  <link rel="icon" type="image/png" href="assets/icon-light.png">
+  <link rel="icon" type="image/png" href="assets/icon-dark.png" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
 </head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="nav shell">
-  <a class="brand" href="#" aria-label="LidPilot home"><img src="assets/icon-light.png" width="36" height="36" alt="">LidPilot</a>
-  <nav aria-label="Main navigation"><a href="#experience">The app</a><a href="#film">Watch</a><a href="#questions">Questions</a></nav>
-  <a class="nav-source" href="https://github.com/Marios1111/lidpilot">Open source <span aria-hidden="true">↗</span></a>
-</header>
-<main id="main">
-  <section class="hero shell" aria-labelledby="hero-title">
-    <a class="release-pill" href="#download"><span class="status-dot" aria-hidden="true"></span> Made for your Mac <span aria-hidden="true">↗</span></a>
-    <h1 id="hero-title">Your Mac.<br><span>On your time.</span></h1>
-    <p class="hero-copy">Stay with the lecture. Leave the work running.<br>One quiet menu-bar utility. You decide when to stop.</p>
-    <div class="hero-actions"><a class="button primary" href="#download">Get LidPilot <span aria-hidden="true">↗</span></a><a class="text-link" href="#film"><span class="play-icon" aria-hidden="true">▶</span> Meet LidPilot</a></div>
-    <p class="compat">Apple Silicon <span>·</span> macOS 15+ <span>·</span> Free & open source</p>
-    <div class="product-stage" id="experience">
-      <div class="stage-orbit" aria-hidden="true"></div>
-      <div class="stage-word stage-word-left" aria-hidden="true">Stay focused.</div><div class="stage-word stage-word-right" aria-hidden="true">Keep going.</div>
-      <div class="product-window"><img id="product-image" src="assets/follow-lid.png" width="740" height="1134" fetchpriority="high" alt="LidPilot with Follow Lid active, mode cards and a one-hour session timer."></div>
-      <div class="stage-tag"><span aria-hidden="true">⌘</span> A small place in your menu bar.<br><strong>A little more room in your day.</strong></div>
-    </div>
-    <div class="mode-picker" role="group" aria-label="Explore LidPilot modes"><button type="button" data-mode="follow" aria-pressed="true">Follow Lid</button><button type="button" data-mode="screen" aria-pressed="false">Keep Screen On</button><button type="button" data-mode="running" aria-pressed="false">Keep Mac Running</button></div>
-    <p id="mode-description" class="mode-description" aria-live="polite">Screen ready when open. Work continues when closed.</p>
-    <p class="capture-note">Three modes. One place to stay in control.</p>
-  </section>
-  <section class="story shell" aria-labelledby="story-title">
-    <div class="section-heading"><p class="eyebrow">Two rhythms. One Mac.</p><h2 id="story-title">Less interruption.<br>More intention.</h2><p>For the moments when your Mac’s usual sleep schedule doesn’t match yours.</p></div>
-    <div class="workflow-grid">
-      <article class="workflow light-workflow"><div class="workflow-top"><span class="small-number">01 / PRESENT</span><svg viewBox="0 0 48 40" aria-hidden="true"><rect x="4" y="3" width="40" height="27" rx="4"/><path d="M18 37h12M24 30v7"/></svg></div><h3>Stay with<br>the lecture.</h3><p>Your slides, notes, or reference material stay available—without a tap just to keep the screen awake.</p><div class="workflow-bottom"><strong>Keep Screen On</strong><span>Brightness stays yours.</span></div></article>
-      <article class="workflow dark-workflow"><div class="workflow-top"><span class="small-number">02 / CONTINUE</span><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M7 29h34l4 5H3l4-5ZM9 26V8a3 3 0 0 1 3-3h24a3 3 0 0 1 3 3v18"/><path d="m20 14 7 5-7 5"/></svg></div><h3>Close the lid.<br>Keep going.</h3><p>Give a build, download, or long-running task time to finish while your Mac stays on a ventilated desk.</p><div class="workflow-bottom"><strong>Keep Mac Running</strong><span>With the approved helper.</span></div></article>
-    </div>
-    <div class="follow-bridge"><span class="bridge-symbol" aria-hidden="true">↔</span><div><h3>Follow Lid brings both together.</h3><p>Screen available while open. Mac kept running while closed. A fresh safety check when you reopen.</p></div></div>
-  </section>
-  <section class="film-section shell" id="film" aria-labelledby="film-title"><div class="film-heading"><div><p class="eyebrow">Meet LidPilot</p><h2 id="film-title">A quieter way<br>to keep going.</h2></div><p>A short introduction.<br>Made around the real native interface.</p></div><video id="intro-film" controls playsinline preload="none" poster="assets/film-poster.jpg" aria-label="LidPilot introduction film"><source src="assets/lidpilot-intro-web.mp4" type="video/mp4"><track kind="captions" src="assets/lidpilot-intro.vtt" srclang="en" label="English" default>Your browser cannot play this video. <a href="assets/lidpilot-intro-web.mp4">Download the introduction.</a></video><details class="transcript"><summary>Read the video transcript</summary><p>Keep the lecture in view. Let the build finish, even when you close the lid. LidPilot puts those choices right in your Mac’s menu bar. Keep Screen On for lectures, reading, and focused work. Keep Mac Running for builds, downloads, or a local AI task. Or let Follow Lid connect the two. Choose how long you need it. Stop whenever you want. Native to macOS. Free and open source. Install with Homebrew, or download it from lidpilot.app. LidPilot. Your Mac, on your time.</p><a href="assets/lidpilot-intro-transcript.txt">Download the timed transcript</a></details></section>
-  <section class="details-section shell" aria-labelledby="details-title"><div class="section-heading"><p class="eyebrow">Calm, by design</p><h2 id="details-title">A session.<br>Not a commitment.</h2></div><div class="detail-grid"><article><span class="detail-icon" aria-hidden="true">◷</span><h3>Choose your time.</h3><p>30 minutes, an afternoon, a custom duration, or a specific end time. Indefinite when you need it.</p></article><article><span class="detail-icon" aria-hidden="true">◇</span><h3>Safety stays awake.</h3><p>Battery and thermal safeguards can pause a session. Clear status tells you when cleanup needs attention.</p></article><article><span class="detail-icon" aria-hidden="true">⏻</span><h3>Always starts Off.</h3><p>Nothing starts keeping your Mac awake until you ask. Stop & Sleep verifies cleanup before requesting sleep.</p></article></div><div class="privacy-line"><span>No account.</span><span>No analytics.</span><span>Local-first.</span><a href="https://github.com/Marios1111/lidpilot/blob/dev/SECURITY.md">Designed to earn trust ↗</a></div></section>
-  <section class="download-section shell" id="download" aria-labelledby="download-title"><img src="assets/icon-light.png" width="112" height="112" loading="lazy" alt="LidPilot LP icon"><p class="eyebrow">Free now. Open for everyone.</p><h2 id="download-title">Your next session.<br>On your terms.</h2><p>A native Mac utility that gives your screen—and your work—the time they need. Free, open source, and yours to control.</p><div class="hero-actions"><a class="button primary" href="https://github.com/Marios1111/lidpilot/releases/download/v2.0.4/LidPilot-2.0.4.dmg">Download for Mac <span aria-hidden="true">↗</span></a><a class="text-link" href="https://github.com/Marios1111/lidpilot">Explore the source ↗</a></div><p class="download-note">Apple Silicon · macOS 15+ · MIT licensed<br>LidPilot 2.0.4 · Developer ID signed and notarized.</p></section>
-  <section class="brew-install shell" id="homebrew-install" aria-labelledby="brew-title">
-    <div><p class="eyebrow">Prefer the Terminal?</p><h2 id="brew-title">One command.<br>Then make it yours.</h2><p>Install with Homebrew. Free and open source, just like the direct download.</p></div>
-    <div class="brew-command-card">
-      <div class="brew-command-header"><span>Homebrew</span><button type="button" data-copy-command="brew-command" aria-label="Copy Homebrew install command" aria-describedby="brew-copy-status">Copy command</button></div>
-      <code id="brew-command">brew install --cask Marios1111/tap/lidpilot</code>
-      <p id="brew-copy-status" class="brew-copy-status" role="status" aria-live="polite">Already have Homebrew? Paste this into Terminal.</p>
-      <p class="brew-note">New to Homebrew? The direct download above is all you need. Before removing or replacing an existing LidPilot installation, <a href="https://github.com/Marios1111/lidpilot/blob/dev/docs/HOMEBREW.md">follow the cleanup steps</a>.</p>
-    </div>
-  </section>
-  <section class="faq-section shell" id="questions" aria-labelledby="questions-title"><div><p class="eyebrow">A few useful answers</p><h2 id="questions-title">Clear from<br>the start.</h2></div><div class="faq-list"><details><summary>What’s new in 2.0.4?</summary><p>LidPilot 2.0.4 adds support for linked Codex hook files inside your Codex folder. Agent Tasks shows you which file it will edit and explains when a session blocks changes. Overlapping tasks keep their own deadlines, and closed previews release memory. <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/DEVELOPER_TOOLS.md">Read the developer tools guide</a>.</p></details><details><summary>Does LidPilot change my brightness?</summary><p>Follow Lid dims the built-in display to zero when you close the lid. It restores the previous brightness when you reopen the lid or end the session, unless you’ve changed it. External displays keep their own settings.</p></details><details><summary>Does the internal display turn off immediately?</summary><p>macOS controls when the panel powers down. Zero brightness can make the screen look dark while the panel still has power.</p></details><details><summary>What does the helper do?</summary><p>Follow Lid and Keep Mac Running require a small signed helper approved through macOS. It controls one fixed sleep setting with verification and recovery safeguards. Keep Screen On works without it.</p></details><details><summary>Can I put a running Mac in a bag?</summary><p>Keep your Mac on a stable, ventilated surface during a session. Thermal safeguards are a backstop, not a substitute for airflow.</p></details><details><summary>How do updates and removal work?</summary><p>Signed update checks wait until LidPilot is Off. Installation is manual and requires verified cleanup and an open lid. To remove LidPilot, turn it Off, resolve any recovery warning, remove its helper in Settings, disable launch at login, and quit before removing the app.</p></details><details><summary>Which Macs is LidPilot designed for?</summary><p>Apple Silicon MacBooks running macOS 15 or later. The validated setup uses the built-in MacBook display. External displays, docks, and virtual displays remain unvalidated.</p></details></div></section>
-</main>
-<footer class="shell footer"><a class="brand" href="#"><img src="assets/icon-light.png" width="32" height="32" alt="">LidPilot</a><p>Your Mac. On your time.</p><div><a href="https://github.com/Marios1111/lidpilot">GitHub</a><a href="https://github.com/Marios1111/lidpilot/issues">Support</a><span>© 2026 · MIT</span></div></footer>
-</body></html>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead wrap">
+    <a class="brand" href="#top" aria-label="LidPilot home">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/icon-dark.png">
+        <img src="assets/icon-light.png" alt="" width="44" height="44">
+      </picture>
+      LidPilot
+    </a>
+    <nav aria-label="Main">
+      <a href="#experience">How it works</a>
+      <a href="#agents">Agent Tasks</a>
+      <a href="#questions">FAQ</a>
+    </nav>
+    <a class="repo" href="https://github.com/Marios1111/lidpilot">GitHub <span aria-hidden="true">↗</span></a>
+    <a class="nav-install" href="#download">Get LidPilot</a>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <div class="hero-layout wrap">
+        <div class="intro">
+          <h1 id="headline">Close the lid.<br><em>Keep going.</em></h1>
+          <p>Keep a build running with your MacBook closed, or keep your screen on for a lecture. LidPilot puts both in your menu bar.</p>
+          <div class="hero-actions">
+            <a class="button" href="https://github.com/Marios1111/lidpilot/releases/download/v2.0.4/LidPilot-2.0.4.dmg">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+              Download for Mac
+            </a>
+            <a class="watch" href="#film">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke="none"/></svg>
+              Watch the intro
+            </a>
+          </div>
+          <p class="requirements">Free <span>·</span> Apple silicon MacBooks <span>·</span> macOS 15+</p>
+          <div class="horizon" aria-hidden="true">
+            <div class="sun"></div>
+            <img src="assets/coast.svg" alt="" fetchpriority="high">
+          </div>
+        </div>
+
+        <div class="preview">
+          <div class="panel">
+            <img id="product-image" src="assets/follow-lid.png" width="740" height="1134" fetchpriority="high"
+                 alt="LidPilot menu bar panel with Follow Lid active for one hour and a Turn Off button.">
+          </div>
+          <div class="mode-picker" role="group" aria-label="Preview a mode" hidden>
+            <button type="button" data-mode="follow" aria-pressed="true">Follow Lid</button>
+            <button type="button" data-mode="screen" aria-pressed="false">Keep Screen On</button>
+            <button type="button" data-mode="running" aria-pressed="false">Keep Mac Running</button>
+          </div>
+          <p id="mode-description" aria-live="polite">Screen on when open. Mac awake when closed.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="walkthrough wrap section" id="experience" aria-labelledby="session-title">
+      <div>
+        <p class="eyebrow">How it works</p>
+        <h2 id="session-title">Set a timer.<br>Or stop it yourself.</h2>
+        <ol class="steps">
+          <li><strong>Pick a mode.</strong> Keep Screen On leaves lid behavior to macOS. Keep Mac Running lets the display sleep. Follow Lid switches between the two. Closed-lid modes need helper approval.</li>
+          <li><strong>Choose when to stop.</strong> Set a duration, an end time or “Until I stop”. Change modes mid-session and your deadline stays the same.</li>
+          <li><strong>Finish safely.</strong> Turn Off ends the session. Stop &amp; Sleep verifies cleanup, then asks macOS to sleep. Keep your Mac ventilated and wait for sleep before putting it in a bag.</li>
+        </ol>
+      </div>
+      <div id="film">
+        <video id="intro-film" controls playsinline preload="none" poster="assets/film-poster.jpg" width="1280" height="720" aria-label="Meet LidPilot">
+          <source src="assets/lidpilot-intro-web.mp4" type="video/mp4">
+          <track kind="captions" src="assets/lidpilot-intro.vtt" srclang="en" label="English" default>
+          <a href="assets/lidpilot-intro-web.mp4">Download the introduction</a>
+        </video>
+        <details class="transcript">
+          <summary>Read the video transcript</summary>
+          <p>Keep the lecture in view. Let the build finish, even when you close the lid. LidPilot puts those choices right in your Mac’s menu bar. Keep Screen On for lectures, reading, and focused work. Keep Mac Running for builds, downloads, or a local AI task. Or let Follow Lid connect the two. Choose how long you need it. Stop whenever you want. Native to macOS. Free and open source. Install with Homebrew, or download it from lidpilot.app. LidPilot. Your Mac, on your time.</p>
+          <a href="assets/lidpilot-intro-transcript.txt" download>Download the timed transcript</a>
+        </details>
+      </div>
+    </section>
+
+    <section id="agents" aria-labelledby="agents-title">
+      <div class="wrap section agent-layout">
+        <div>
+          <p class="eyebrow">Agent Tasks <span>· Experimental</span></p>
+          <h2 id="agents-title">Keep local AI<br>tasks running.</h2>
+          <p>LidPilot can keep your Mac awake while Codex or Claude Code works locally. Switch off Agent Tasks at any time without stopping your own timer.</p>
+          <details class="setup">
+            <summary>Set up Agent Tasks</summary>
+            <ol>
+              <li>End active sessions. In <strong>Settings → Agent Tasks</strong>, connect your agent. This adds hooks and lets local programs running as you control LidPilot.</li>
+              <li>Review and trust the hooks in Codex or restart Claude Code. For closed-lid work, approve the helper first.</li>
+              <li>Turn on <strong>Agent Tasks</strong> in the menu bar, then start a new local task. Look for <strong>keeping Mac awake</strong>. While waiting for the first event, your Mac can still sleep.</li>
+            </ol>
+            <p>Some Claude Code events can’t be matched to a task. If the end is unclear, LidPilot releases the hold after a timeout and marks the task unknown.</p>
+            <p>Cloud and remote tasks aren’t monitored. Check <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/DEVELOPER_TOOLS.md#agent-hooks-experimental">supported versions and troubleshooting</a>.</p>
+          </details>
+        </div>
+        <figure class="example">
+          <figcaption>Two sessions, one Mac</figcaption>
+          <div class="timeline" aria-hidden="true">
+            <div class="track manual"><span>Manual timer</span><strong>1 hour</strong></div>
+            <div class="track agent"><span>Codex turn</span><strong>30 min</strong></div>
+            <div class="times"><span>9:00</span><span>9:15</span><span>9:30</span><span>9:45</span><span>10:00</span></div>
+          </div>
+          <p>In this example, Codex finishes at 9:45. Your one-hour session keeps the Mac awake until 10:00.</p>
+        </figure>
+      </div>
+    </section>
+
+    <section id="download" class="wrap section" aria-labelledby="download-title">
+      <div class="install-heading">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/icon-dark.png">
+          <img src="assets/icon-light.png" width="92" height="92" loading="lazy" alt="">
+        </picture>
+        <div>
+          <h2 id="download-title">Get LidPilot</h2>
+          <p>Free and open source for Apple silicon MacBooks running macOS 15 or later.</p>
+        </div>
+      </div>
+      <div class="install-options">
+        <div>
+          <h3>Download the app</h3>
+          <p>Open the disk image, drag LidPilot to Applications and open it. LidPilot starts Off. Look for the laptop icon in your menu bar.</p>
+          <a class="button" href="https://github.com/Marios1111/lidpilot/releases/download/v2.0.4/LidPilot-2.0.4.dmg">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            Download for Mac
+          </a>
+          <p class="release">LidPilot 2.0.4 · Signed and notarized</p>
+          <div class="verification">
+            <a href="https://github.com/Marios1111/lidpilot/releases/tag/v2.0.4">Release notes</a>
+            <a href="updates/manifest.json">SHA-256 checksums</a>
+          </div>
+        </div>
+        <div id="homebrew-install">
+          <h3>Install with Homebrew</h3>
+          <p>Already use Homebrew? Run this command in Terminal to install LidPilot from the project’s tap.</p>
+          <div class="command">
+            <code id="brew-command">brew install --cask Marios1111/tap/lidpilot</code>
+            <button type="button" data-copy-command="brew-command" aria-label="Copy Homebrew install command" aria-describedby="brew-copy-status" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15.5 4.5A3 3 0 0 0 13 3H6a3 3 0 0 0-3 3v7a3 3 0 0 0 1.5 2.5"/></svg>
+              Copy
+            </button>
+          </div>
+          <p id="brew-copy-status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      <p class="before-upgrade"><strong>Replacing an existing install?</strong> Keep the lid open and <a href="#cleanup">finish cleanup</a> before replacing the app, including Homebrew upgrades.</p>
+    </section>
+
+    <section id="questions" aria-labelledby="questions-title">
+      <div class="wrap section questions-layout">
+        <div>
+          <p class="eyebrow">FAQ</p>
+          <h2 id="questions-title">Good to know.</h2>
+          <a class="support" href="https://github.com/Marios1111/lidpilot/issues">Get help on GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="faq-list">
+          <details>
+            <summary>Which Macs can use LidPilot?</summary>
+            <p>Use an Apple silicon MacBook with macOS 15 or later. Testing covers the built-in display. External displays, docks and virtual displays remain unvalidated. <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/SUPPORT_MATRIX.md">See tested configurations</a>.</p>
+          </details>
+          <details>
+            <summary>Do I need to install a helper?</summary>
+            <p>Keep Screen On works on its own. For Follow Lid and Keep Mac Running, open <strong>Settings → Helper &amp; Recovery</strong> with the lid open. Enable the signed helper, approve it in macOS if asked, then refresh. It manages one system sleep setting.</p>
+          </details>
+          <details>
+            <summary>What happens to my screen and lock?</summary>
+            <p>Follow Lid dims the built-in display to zero when closed. macOS controls when the panel powers down. On reopening or stopping, LidPilot restores the previous brightness unless you’ve changed it. External displays keep their own settings.</p>
+            <p>Keeping a screen awake can also prevent idle dimming. The optional <strong>Prevent automatic lock</strong> setting may keep the display on. You can still lock your Mac manually, and LidPilot can’t unlock it.</p>
+          </details>
+          <details>
+            <summary>Can I leave my Mac running in a bag?</summary>
+            <p>No. Keep it on a stable, ventilated surface. Battery and thermal limits can pause a session. Check what caused the pause and restart it yourself when conditions allow.</p>
+          </details>
+          <details>
+            <summary>What does LidPilot do with my data?</summary>
+            <p>No account or analytics. Diagnostics stay on your Mac unless you share them. Agent Tasks uses local events and discards prompts and transcript paths. The website and update hosts may log ordinary web requests. <a href="https://github.com/Marios1111/lidpilot/blob/main/SECURITY.md">Read the security policy</a>.</p>
+          </details>
+          <details>
+            <summary>How do I update or remove LidPilot?</summary>
+            <p id="cleanup">Choose your update method in <strong>Settings → Updates</strong>. For in-app updates, turn off Agent Tasks and all sessions, then keep the lid open. LidPilot checks cleanup before installation and starts Off afterward.</p>
+            <p>Before removing or externally replacing the app, including through Homebrew, keep the lid open and follow these steps.</p>
+            <ol>
+              <li>Choose <strong>Turn Off</strong> or <strong>Turn Off All Requests</strong> and wait for cleanup. If you see a warning, <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/RECOVERY.md">resolve recovery first</a>.</li>
+              <li>If uninstalling, <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/DEVELOPER_TOOLS.md">remove any LidPilot hooks and CLI link</a> while the app is still installed. Keep them for upgrades.</li>
+              <li>Disable <strong>Launch at login</strong> in General. In Helper &amp; Recovery, choose <strong>Remove Helper…</strong> if installed and wait for removal.</li>
+              <li>Quit LidPilot normally. Then <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/HOMEBREW.md">upgrade with Homebrew</a>, replace the app or <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/UNINSTALL.md">uninstall it</a>.</li>
+            </ol>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <a class="brand" href="#top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/icon-dark.png">
+        <img src="assets/icon-light.png" width="36" height="36" loading="lazy" alt="">
+      </picture>
+      LidPilot
+    </a>
+    <p>Your Mac. On your time.</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/Marios1111/lidpilot">Source</a>
+      <a href="https://github.com/Marios1111/lidpilot/blob/main/LICENSE">MIT license</a>
+      <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/RECOVERY.md">Recovery guide</a>
+    </nav>
+  </footer>
+</body>
+</html>

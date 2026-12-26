@@ -1,42 +1,40 @@
 # LidPilot website
 
-Static GitHub Pages content for **https://lidpilot.app/**. HTML, CSS and a small
-first-party script provide responsive layout, native mode previews and video
-controls. There are no third-party fonts, analytics, cookies, WebGL or frontend
-runtime dependencies. GitHub links remain authoritative for source, issues and
-immutable release artifacts.
+Static GitHub Pages content for [lidpilot.app](https://lidpilot.app/). The
+coastline is a local SVG with light and dark palettes. CSS and a first-party
+script provide the mode preview, keyboard navigation and copy control. The
+download, default preview, setup and recovery instructions, film, captions and
+transcript work without JavaScript. No third-party fonts, analytics, cookies,
+WebGL or frontend runtime dependencies are required.
 
-The public presentation is evergreen product copy. The download identifies the
-actual available release; change it to stable only when that artifact exists.
-Engineering gate status belongs in `docs/VERIFICATION.md`, not the landing-page
-hero or promotional film.
+Both download links, release notes, checksums and Homebrew command refer to
+the public stable release. Keep them in sync with the signed feed and verified
+tap. Record evidence for local candidates in [verification](../docs/VERIFICATION.md).
 
 Native product images are exported from the actual SwiftUI/AppKit views through
 the Debug-only isolated capture harness. Supported session states are staged
-with simulated power controls; these screenshots are not hardware-test proof.
-Product captures omit the QA banner; interactive QA previews retain it.
+with simulated power controls. Product captures omit the QA banner, while
+interactive QA previews retain it. Report hardware observations separately.
 
-The 42-second Remotion film is narrated and user-started, with a poster, English
+The 41-second Remotion film is narrated and user-started, with a poster, English
 WebVTT captions and a transcript. `preload="none"` avoids blocking the initial
 page with video bytes. Reduced Motion receives a still poster until explicit
 Play; hidden-page playback is paused. Full social masters stay outside Git.
 See `media/film/README.md` for reproducible source and renders.
 
-`CNAME` declares `lidpilot.app`. New stable metadata uses
-`https://lidpilot.app/updates/appcast.xml`; the retained signed RC feed remains
+`CNAME` declares `lidpilot.app`. Stable metadata uses
+`https://lidpilot.app/updates/appcast.xml`. The retained signed RC feed remains
 at `/rc/appcast.xml` and its signed bytes must not be edited during migration.
 Validate with `ruby scripts/validate_pages_site.rb --self-test` before the manual
 Pages workflow. That workflow publishes `website/` unchanged and does not create
 a stable app release.
 
-Local preview: `python3 -m http.server 8766 --directory website`.
+Preview on this Mac with `python3 -m http.server 8766 --bind 127.0.0.1 --directory website`.
 
-## Stable Homebrew launch block
+## Homebrew
 
-The `#homebrew-install` section is staged with the native HTML `hidden`
-attribute. Keep it hidden until `Marios1111/homebrew-tap` contains the verified
-stable cask and `brew install --cask Marios1111/tap/lidpilot` has passed a real
-installation check. Removing `hidden` is a reviewed stable-publication step;
-ordinary RC Pages deployment must not advertise an unavailable command.
+The `#homebrew-install` section offers the
+[project tap](https://github.com/Marios1111/homebrew-tap). Keep
+the cleanup instructions consistent with [Homebrew distribution](../docs/HOMEBREW.md).
 The button writes only the displayed command to the clipboard on click,
 announces success or failure, and leaves the text selectable without JavaScript.

@@ -1,41 +1,46 @@
 'use strict';
-// Progressive enhancement: the first real native preview is useful without JS.
+
 const modes = {
-  follow: {image:'follow-lid.png', copy:'Screen ready when open. Work continues when closed.', alt:'LidPilot: Follow Lid active with a one-hour session.'},
-  screen: {image:'keep-screen-on.png', copy:'Your screen stays available. Your brightness controls stay yours.', alt:'LidPilot: Keep Screen On active with a one-hour session.'},
-  running: {image:'keep-mac-running.png', copy:'Your Mac keeps working. The screen follows macOS policy.', alt:'LidPilot: Keep Mac Running active with a one-hour session.'}
+  follow: ['follow-lid.png', 'Screen on when open. Mac awake when closed.'],
+  screen: ['keep-screen-on.png', 'Keep the display awake. No helper needed.'],
+  running: ['keep-mac-running.png', 'Keep your Mac awake while the display can sleep.']
 };
 const preview = document.querySelector('#product-image');
 const description = document.querySelector('#mode-description');
-for (const button of document.querySelectorAll('[data-mode]')) {
-  button.addEventListener('click', () => {
-    const mode = modes[button.dataset.mode];
-    if (!mode || !preview || !description) return;
-    preview.src = `assets/${mode.image}`;
-    preview.alt = mode.alt;
-    description.textContent = mode.copy;
-    for (const other of document.querySelectorAll('[data-mode]')) other.setAttribute('aria-pressed', String(other === button));
-  });
-}
-// Film is user-started, never audible/autoplaying on arrival. Pause when hidden.
-const film = document.querySelector('#intro-film');
-document.addEventListener('visibilitychange', () => { if (document.hidden && film) film.pause(); });
+const picker = document.querySelector('.mode-picker');
+const buttons = picker.querySelectorAll('button');
 
-// Copy only on an explicit click. The selectable command remains usable if
-// clipboard permission is denied or JavaScript is unavailable.
-for (const button of document.querySelectorAll('[data-copy-command]')) {
-  button.addEventListener('click', async () => {
-    const command = document.getElementById(button.dataset.copyCommand);
-    const status = document.getElementById(button.getAttribute('aria-describedby'));
-    if (!command || !status) return;
-    button.disabled = true;
-    try {
-      await navigator.clipboard.writeText(command.textContent.trim());
-      status.textContent = 'Copied. Paste into Terminal when you’re ready.';
-    } catch {
-      status.textContent = 'Select the command and copy it manually.';
-    } finally {
-      button.disabled = false;
-    }
+picker.hidden = false;
+for (const button of buttons) {
+  button.addEventListener('click', () => {
+    const [file, detail] = modes[button.dataset.mode];
+    preview.src = 'assets/' + file;
+    preview.alt = `LidPilot menu bar panel with ${button.textContent} active for one hour and a Turn Off button.`;
+    description.textContent = detail;
+    for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
   });
 }
+
+const film = document.querySelector('#intro-film');
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) film.pause();
+});
+
+const copy = document.querySelector('[data-copy-command]');
+const command = document.getElementById(copy.dataset.copyCommand);
+const feedback = document.getElementById(copy.getAttribute('aria-describedby'));
+
+copy.hidden = false;
+copy.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(command.textContent.trim());
+    feedback.textContent = 'Copied. Paste the command into Terminal.';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(command);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    feedback.textContent = 'Copy the selected command manually.';
+  }
+});
