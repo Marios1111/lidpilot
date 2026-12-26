@@ -169,6 +169,12 @@ rescue JSON::ParserError => e
   fail_validation("#{label} is not valid plist JSON: #{e.message}")
 end
 
+# Converting a plist to JSON loses the difference between 0 and 0.0.
+def require_plist_integer(path, key, expected)
+  value, _, status = Open3.capture3("/usr/bin/plutil", "-extract", key, "raw", "-expect", "integer", path)
+  fail_validation("#{key} must be the integer #{expected}") unless status.success? && value.strip == expected.to_s
+end
+
 def validate_appcast(path, version, build, feed_url, download_url, archive_size, notes_size, expected_notes_url)
   require_regular_file(path, "appcast")
   contents = File.read(path)
@@ -208,20 +214,21 @@ end
 
 def validate_bundle(bundle, version, build, team, feed_url)
   require_directory(bundle, "application bundle (run scripts/release.sh export first)")
-  app_info = read_plist(File.join(bundle, "Contents", "Info.plist"), "application Info.plist")
+  app_info_path = File.join(bundle, "Contents", "Info.plist")
+  app_info = read_plist(app_info_path, "application Info.plist")
   fail_validation("application bundle identifier is wrong") unless app_info["CFBundleIdentifier"] == "com.lidpilot.app"
   fail_validation("application helper identifier is wrong") unless app_info["LidPilotHelperIdentifier"] == "com.lidpilot.app.helper"
   fail_validation("application version is wrong") unless app_info["CFBundleShortVersionString"].to_s == version.to_s
   fail_validation("application build is wrong") unless app_info["CFBundleVersion"].to_s == build.to_s
   fail_validation("automatic Sparkle checks must be enabled") unless app_info["SUEnableAutomaticChecks"] == true
-  fail_validation("Sparkle check interval must be one day") unless app_info["SUScheduledCheckInterval"].to_i == 86_400
+  require_plist_integer(app_info_path, "SUScheduledCheckInterval", 86_400)
   fail_validation("Sparkle must not install automatically") unless app_info["SUAutomaticallyUpdate"] == false
   fail_validation("Sparkle automatic updates must be disabled") unless app_info["SUAllowsAutomaticUpdates"] == false
   fail_validation("Sparkle package updates must be disabled") unless app_info["SUAllowsPackageUpdates"] == false
   fail_validation("Sparkle system profiling must be disabled") unless app_info["SUEnableSystemProfiling"] == false
   fail_validation("Sparkle must verify before extraction") unless app_info["SUVerifyUpdateBeforeExtraction"] == true
   fail_validation("Sparkle must require signed feeds") unless app_info["SURequireSignedFeed"] == true
-  fail_validation("signed-feed expiration must be zero") unless app_info["SUSignedFeedFailureExpirationInterval"].to_i.zero?
+  require_plist_integer(app_info_path, "SUSignedFeedFailureExpirationInterval", 0)
   fail_validation("multiple application instances must be prohibited") unless app_info["LSMultipleInstancesProhibited"] == true
   if feed_url
     fail_validation("application feed URL does not match the release input") unless app_info["SUFeedURL"].to_s == feed_url.to_s
@@ -251,7 +258,7 @@ def validate_bundle(bundle, version, build, team, feed_url)
   fail_validation("LaunchDaemon MachServices entry is missing") unless daemon_info.dig("MachServices", "com.lidpilot.app.helper") == true
   fail_validation("LaunchDaemon must run at load") unless daemon_info["RunAtLoad"] == true
   fail_validation("LaunchDaemon must keep the helper alive") unless daemon_info["KeepAlive"] == true
-  fail_validation("LaunchDaemon ThrottleInterval must be 10") unless daemon_info["ThrottleInterval"].to_i == 10
+  require_plist_integer(daemon, "ThrottleInterval", 10)
   fail_validation("LaunchDaemon process type must be Standard") unless daemon_info["ProcessType"] == "Standard"
   fail_validation("LaunchDaemon must not abandon its process group") if daemon_info.key?("AbandonProcessGroup")
 end
@@ -344,6 +351,7 @@ def fixture_plist_value(value)
   when true then "<true/>"
   when false then "<false/>"
   when Integer then "<integer>#{value}</integer>"
+  when Float then "<real>#{value}</real>"
   when Hash
     entries = value.map do |key, nested_value|
       "<key>#{CGI.escapeHTML(key.to_s)}</key>#{fixture_plist_value(nested_value)}"
@@ -545,11 +553,24 @@ def self_test
     app_settings = read_plist(app_info_path, "fixture app settings")
     write_fixture_plist(app_info_path, app_settings.merge("SUAllowsPackageUpdates" => true))
     expect_failure("package updates enabled") { validate(rc_base.merge(bundle: bundle)) }
+    {
+      "SUScheduledCheckInterval" => ["86400 seconds", 86_400.0, 86_401],
+      "SUSignedFeedFailureExpirationInterval" => ["invalid", 0.0, 1]
+    }.each do |field, invalid_values|
+      invalid_values.each do |value|
+        write_fixture_plist(app_info_path, app_settings.merge(field => value))
+        expect_failure("#{field} set to #{value.inspect}") { validate(rc_base.merge(bundle: bundle)) }
+      end
+    end
+    write_fixture_plist(app_info_path, app_settings.reject { |key, _| key == "SUSignedFeedFailureExpirationInterval" })
+    expect_failure("missing signed-feed expiration") { validate(rc_base.merge(bundle: bundle)) }
     write_fixture_plist(app_info_path, app_settings)
     daemon_path = File.join(bundle, "Contents", "Library", "LaunchDaemons", "com.lidpilot.app.helper.plist")
     daemon_fixture = read_plist(daemon_path, "fixture LaunchDaemon")
     write_fixture_plist(daemon_path, daemon_fixture.merge("ProcessType" => "Background"))
     expect_failure("obsolete helper scheduling class") { validate(rc_base.merge(bundle: bundle)) }
+    write_fixture_plist(daemon_path, daemon_fixture.merge("ThrottleInterval" => "10 seconds"))
+    expect_failure("non-integer helper throttle interval") { validate(rc_base.merge(bundle: bundle)) }
     write_fixture_plist(daemon_path, daemon_fixture)
     expect_equal(accepted_rc.fetch("releaseLabel"), "1.0.0-rc.4", "validated RC label")
     expect_equal(accepted_rc.fetch("version"), "1.0.0", "RC numeric marketing version")
