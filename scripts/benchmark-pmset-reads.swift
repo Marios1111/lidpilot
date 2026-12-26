@@ -78,17 +78,20 @@ private func childCPU() throws -> CPU {
 }
 
 private func parseFlag(_ data: Data) -> String {
-    let values = String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap { line -> String? in
+    // Match PMSetDriver. A malformed occurrence still counts as a reading.
+    guard let output = String(data: data, encoding: .utf8) else { return "unknown" }
+    var result: String?
+    for line in output.split(whereSeparator: \.isNewline) {
         let fields = line.split(whereSeparator: \.isWhitespace)
-        guard fields.first == "SleepDisabled", fields.count == 2 else { return nil }
-        return String(fields[1])
+        guard fields.first == "SleepDisabled" else { continue }
+        guard result == nil, fields.count == 2 else { return "unknown" }
+        switch fields[1] {
+        case "0": result = "off"
+        case "1": result = "on"
+        default: return "unknown"
+        }
     }
-    guard values.count == 1 else { return "unknown" }
-    switch values[0] {
-    case "0": return "off"
-    case "1": return "on"
-    default: return "unknown"
-    }
+    return result ?? "unknown"
 }
 
 private func measuredRead() throws -> Read {
@@ -216,6 +219,9 @@ private func parserSelfTest() throws {
     guard parseFlag(Data("SleepDisabled 1\n".utf8)) == "on",
           parseFlag(Data("SleepDisabled 0\n".utf8)) == "off",
           parseFlag(Data("SleepDisabled 2\n".utf8)) == "unknown",
+          parseFlag(Data("SleepDisabled 0\nSleepDisabled 1 extra\n".utf8)) == "unknown",
+          parseFlag(Data("SleepDisabled\nSleepDisabled 1\n".utf8)) == "unknown",
+          parseFlag(Data("SleepDisabled 0\n".utf8) + Data([0xff])) == "unknown",
           parseFlag(Data("SleepDisabled 0\nSleepDisabled 1\n".utf8)) == "unknown",
           parseFlag(Data("other\n".utf8)) == "unknown" else { throw Failure(message: "parser self-test failed") }
 }
