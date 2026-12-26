@@ -11,7 +11,7 @@
 //
 // To check the helper's invalid-wire rejection using an authorized signed client:
 //   /private/tmp/lidpilot-probe-xpc --invalid-wire
-// That fixed mode sends four requests: inspect with protocol version 2, inspect with
+// That fixed mode sends four requests. They cover the next unsupported protocol, inspect with
 // generation 0, truncated inspect JSON, and valid inspect JSON padded with whitespace to
 // 16 KiB + 1. It checks locally that the generated payloads cannot decode as valid
 // WireRequests. Every helper response must be success=false with failureCode=invalidRequest.

@@ -25,7 +25,7 @@
 	<key>LidPilotHelperIdentifier</key>
 	<string>$(LIDPILOT_HELPER_IDENTIFIER)</string>
 	<key>LidPilotProtocolVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LidPilotTeamIdentifier</key>
 	<string>$(LidPilotTeamIdentifier)</string>
 </dict>

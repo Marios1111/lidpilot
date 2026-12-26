@@ -8,6 +8,13 @@ private enum XPCTransportCallbackTestFailure: Error, Equatable, Sendable {
 }
 
 struct HelperTransportTests {
+    @Test func helperMetadataMatchesTheWireProtocol() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("Config/Helper-Info.plist"))
+        let info = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        #expect(info["LidPilotProtocolVersion"] as? String == String(WireRequest.protocolVersion))
+    }
+
     @Test func everyLeaseActivationRequiresTheCurrentBuildButCleanupRemainsAvailable() {
         let gated = WireOperation.allCases.filter(\.requiresCurrentHelperBuild)
         #expect(gated == [.acquire, .renew, .replace])
