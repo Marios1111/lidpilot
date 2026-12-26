@@ -372,6 +372,7 @@ struct ShortcutSettingsView: View {
                             recording = action
                         }
                         .accessibilityLabel("\(shortcut == nil ? "Set" : "Change") shortcut for \(action.title)")
+                        .focusable(true, interactions: .edit)
                         .focused($focusedAction, equals: action)
                         .accessibilityValue(shortcut?.spokenLabel ?? "Not set")
                         .accessibilityHint("Record a global keyboard shortcut. Command must be paired with another modifier, or use Control and Option.")

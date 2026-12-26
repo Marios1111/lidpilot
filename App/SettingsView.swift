@@ -86,9 +86,15 @@ private struct SettingsSidebar: View {
             }
         }
         .padding(.horizontal, 10)
+        .task(id: section) {
+            // Let the new form install its controls before moving the keyboard focus.
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            focus = section
+        }
         .onMoveCommand { direction in
             let sections = SettingsSection.allCases
-            guard let index = sections.firstIndex(of: focus ?? section) else { return }
+            guard let index = sections.firstIndex(of: section) else { return }
             let target: Int
             switch direction {
             case .up: target = index - 1
