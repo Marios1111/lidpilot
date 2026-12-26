@@ -286,10 +286,9 @@ dialog[open] { animation: dialog-in .16s ease-out; }
   .wordmark-note { display: none; }
   .intro { padding: 34px 0 26px; display: block; }
   .intro-detail { margin-top: 18px; max-width: none; }
-  .intro-detail br { display: none; }
   .toolbar-lead { display: none; }
   .preview-toolbar { padding-block: 14px; }
-  .toolbar-controls { width: 100%; justify-content: space-between; gap: 9px; }
+  .toolbar-controls { width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 9px; }
   .directions { grid-template-columns: 1fr; gap: 30px; }
   .desktop-body { min-height: auto; padding: 28px 20px; }
   .caption p { max-width: 420px; }
@@ -325,6 +324,10 @@ dialog[open] { animation: dialog-in .16s ease-out; }
   .settings-row select { max-width: 85px; }
   .detail-header { padding-inline: 20px; }
   .detail-tabs { padding-inline: 20px; }
+}
+@media (max-width: 360px) {
+  .toolbar-field:first-child { width: 100%; }
+  #preview-state { flex: 1; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 @media (prefers-reduced-transparency: reduce) { :root { --panel: #f5f7fa; --surface: #fff; } body.dark { --panel: #282e38; --surface: #353d49; } .app-panel { backdrop-filter: none; -webkit-backdrop-filter: none; } dialog::backdrop { backdrop-filter: none; } }
