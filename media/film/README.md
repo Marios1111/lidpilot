@@ -1,9 +1,10 @@
 # LidPilot film source
 
-The revised **45-second Homebrew launch edit** is staged separately. See
-[LAUNCH_CANDIDATE.md](LAUNCH_CANDIDATE.md) for its compositions, narration,
-timing review, export commands and publication prerequisites. The current
-public website still uses the 42-second film described below.
+The original 42-second compositions and the revised Homebrew edit are
+preserved here. See [LAUNCH_CANDIDATE.md](LAUNCH_CANDIDATE.md) for the
+historical render inputs, narration and exports. To reproduce an older
+delivery, use the lockfile from its source revision. Current development
+uses Remotion 4.0.551 and ESLint 10 under Node 24.
 
 This project builds four 42-second, 30 fps compositions from the shared
 storyboard: `LidPilotLandscape` and `LidPilotVertical` keep narration captions
@@ -21,7 +22,7 @@ end-card hold in the 42-second film. Final playback review remains pending.
 
 ## Prepare and validate
 
-Use Node 24 from the repository's `.nvmrc`:
+Use Node 24 and install the pinned packages from this folder.
 
 ```sh
 source ~/.nvm/nvm.sh
