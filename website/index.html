@@ -142,7 +142,13 @@
           <p>Run this command in Terminal to install from the LidPilot tap.</p>
           <div class="command">
             <code id="brew-command">brew install --cask Marios1111/tap/lidpilot</code>
-            <button type="button" data-copy-command="brew-command" aria-label="Copy Homebrew install command" aria-describedby="brew-copy-status" hidden>Copy</button>
+            <button type="button" data-copy-command="brew-command" aria-label="Copy Homebrew install command" aria-describedby="brew-copy-status" hidden>
+              <span class="copy-label" aria-hidden="true">Copy</span>
+              <span class="copy-success" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="m2 8 4 4 8-8"/></svg>
+                Copied
+              </span>
+            </button>
           </div>
           <p id="brew-copy-status" role="status" aria-live="polite"></p>
         </div>

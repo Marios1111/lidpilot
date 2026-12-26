@@ -176,7 +176,7 @@ h1 em {
 }
 .panel {
   display: grid;
-  place-items: center;
+  place-items: end center;
   width: clamp(300px, 23.8vw, 350px);
   max-width: 100%;
   aspect-ratio: 740 / 1162;
@@ -187,6 +187,8 @@ h1 em {
   box-shadow: 0 0 0 1px #18354c30;
 }
 .mode-picker {
+  position: relative;
+  isolation: isolate;
   display: flex;
   gap: 2px;
   margin-top: 24px;
@@ -208,6 +210,31 @@ h1 em {
 .mode-picker button:focus-visible { outline-offset: -3px }
 .mode-picker [aria-pressed="true"]:focus-visible { outline-color: #14579a }
 #mode-description { color: white; margin-top: 12px; font-size: .84rem; text-wrap: balance }
+
+/* Invert the labels against the moving selection so each stays legible in transit. */
+@supports (mix-blend-mode: difference) {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    .mode-picker.sliding::before {
+      content: "";
+      position: absolute;
+      inset: 4px auto 4px 0;
+      width: var(--mode-width);
+      transform: translateX(var(--mode-x));
+      border-radius: 11px;
+      background: white;
+      transition: transform .22s cubic-bezier(.3, .7, .2, 1), width .18s ease-out;
+      pointer-events: none;
+    }
+    .mode-picker.sliding button {
+      position: relative;
+      mix-blend-mode: difference;
+      color: white;
+      background: transparent;
+    }
+    .mode-picker.sliding button:focus-visible { outline-color: white }
+    .mode-picker.sliding button[aria-pressed="false"]:hover { background: #ffffff20 }
+  }
+}
 
 /* Session walkthrough and local film */
 .walkthrough, .agent-layout, .questions-layout {
@@ -331,16 +358,45 @@ details li + li { margin-top: 8px }
 }
 code { user-select: all; overflow-wrap: anywhere; font: .86rem/1.6 ui-monospace, Menlo, monospace }
 .command button {
-  display: flex;
-  align-items: center;
-  padding: 12px;
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-height: 44px;
+  padding: 10px 12px;
   border-radius: 9px;
   background: var(--paper);
   font-size: .86rem;
   font-weight: 550;
+  line-height: 1.4;
   box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
 }
-.command button:hover { color: var(--link) }
+.command button:is(:hover, :focus-visible, [data-state]) {
+  color: var(--link);
+  background: color-mix(in srgb, var(--paper), var(--link) 8%);
+}
+.command button[data-state="copied"] {
+  background: color-mix(in srgb, var(--paper), var(--link) 16%);
+}
+.copy-label, .copy-success {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.copy-success { opacity: 0 }
+[data-state="copied"] .copy-label { opacity: 0 }
+[data-state="copied"] .copy-success { opacity: 1 }
+[data-state="pending"]::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  width: 32px;
+  height: 2px;
+  background: currentColor;
+  border-radius: 2px;
+}
 #brew-copy-status { margin-top: 12px; min-height: 1.6em }
 .before-upgrade { margin-top: 32px }
 #questions { background: var(--wash) }
@@ -443,7 +499,6 @@ footer nav { margin-left: auto; font-size: .86rem }
   .times { font-size: .72rem }
   .install-heading p { font-size: .95rem }
   .command { flex-direction: column; align-items: stretch; padding: 16px; gap: 12px }
-  .command button { justify-content: center }
   .faq-list summary { font-size: 1rem; padding-block: 20px }
   .support { margin-top: 16px }
   footer { flex-wrap: wrap; gap: 12px; padding-block: 24px }
@@ -459,8 +514,36 @@ footer nav { margin-left: auto; font-size: .86rem }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth }
   summary::after { transition: transform .15s ease-out }
-  .button, .nav-install, .mode-picker button { transition: background-color .15s ease-out, color .15s ease-out }
+  .button, .nav-install, .mode-picker button, .command button {
+    transition: background-color .15s ease-out, color .15s ease-out, transform .15s ease-out;
+  }
+  .button:active, .nav-install:active, .mode-picker button:active, .command button:active {
+    transform: scale(.975);
+    transition-duration: .06s;
+  }
+  .panel img { transition: transform .18s ease-out }
+  .preview:has(button:active) .panel img, .panel[aria-busy] img {
+    transform: scale(.985);
+    transition-duration: .09s;
+  }
+  .copy-label, .copy-success {
+    transition: transform .2s cubic-bezier(.25, .75, .25, 1), opacity .09s ease-out;
+  }
+  .copy-success { transform: translateY(140%) }
+  [data-state="copied"] .copy-label { transform: translateY(-140%) }
+  [data-state="copied"] .copy-success { transform: translateY(0) }
+  .copy-success path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset .1s ease-out;
+  }
+  [data-state="copied"] path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset .18s .08s ease-out;
+  }
+  [data-state="pending"]::after { animation: copying .7s ease-in-out infinite alternate }
 }
+@keyframes copying { from { transform: translateX(-45%) } to { transform: translateX(45%) } }
 @media (prefers-contrast: more) {
   :root { --text: var(--ink); --hero-text: var(--hero-ink); --line: currentColor }
   #agents { --text: #fff; --line: #9ab4c3 }
