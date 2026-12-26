@@ -217,6 +217,39 @@ final class WorkloadTests: CoreTestCase {
         XCTAssertTrue(hardExpiryRegistry.activeHolds(at: clock(continuous: 260)).isEmpty)
     }
 
+    func testWaitingAndIdleCannotRestartProtectionAfterDisconnectOrExpiry() throws {
+        let options = WorkloadOptions(waitingGrace: 30, settlingInterval: 3, staleAfter: 60)
+        let cases: [(WorkloadState, WorkloadState, Double)] = [
+            (.unknown, .idle, 102), (.unknown, .waiting, 102),
+            (.idle, .waiting, 104), (.idle, .idle, 104), (.waiting, .idle, 131), (.working, .idle, 161)
+        ]
+        for (prior, late, time) in cases {
+            var registry = WorkloadRegistry()
+            try registry.apply(event("start", sequence: 1, state: .working),
+                               mode: .display, options: options, at: clock(continuous: 100))
+            try registry.apply(event("prior", sequence: 2, state: prior),
+                               mode: .display, options: options, at: clock(continuous: 101))
+            let at = clock(continuous: time)
+            XCTAssertTrue(registry.activeHolds(at: at).isEmpty)
+            let inactive = try XCTUnwrap(registry.records.first)
+            XCTAssertFalse(try registry.apply(event("late", sequence: 3, state: late),
+                                              mode: .display, options: options, at: at))
+            XCTAssertEqual(registry.records.first?.state, inactive.state)
+            XCTAssertEqual(registry.records.first?.sequence, inactive.sequence)
+            XCTAssertTrue(registry.activeHolds(at: at).isEmpty)
+
+            var completed = registry
+            try completed.apply(event("finish", sequence: 4, state: .finished),
+                                mode: .display, options: options, at: at)
+            XCTAssertEqual(completed.records.first?.state, .finished)
+
+            try registry.apply(event("continue", sequence: 4, state: .working),
+                               mode: .display, options: options, at: at)
+            XCTAssertEqual(registry.activeHolds(at: at).count, 1)
+            XCTAssertEqual(registry.records.first?.hardDeadline, inactive.hardDeadline)
+        }
+    }
+
     func testBootMismatchRemovesHoldsConservatively() throws {
         var registry = WorkloadRegistry()
         XCTAssertTrue(try registry.apply(

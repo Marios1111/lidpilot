@@ -356,6 +356,12 @@ public struct WorkloadRegistry: Sendable {
                 return false
             }
 
+            // Waiting and settling apply only to a live hold. Only evidence of
+            // work can resume one after disconnect, staleness or grace expiry.
+            if (event.state == .waiting || event.state == .idle), !previous.isHolding(at: at) {
+                return false
+            }
+
             let terminalEvent = event.state == .finished || event.state == .failed
             let deadlineExpired = previous.hardDeadline.isExpired(at: at)
             let bootChanged = previous.startedAt.bootID != at.bootID
