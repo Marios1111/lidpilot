@@ -78,6 +78,7 @@ public struct HookRouter: Sendable {
         var sequence: UInt64 = 0
         var latest: Date = .distantPast
         var sessionBoundary: Date = .distantPast
+        var lastInterruption: Date = .distantPast
         var latestByTarget: [Target: (date: Date, sequence: UInt64)] = [:]
         var nonces = Set<String>()
         var invocations = Set<Invocation>()
@@ -100,15 +101,25 @@ public struct HookRouter: Sendable {
     public mutating func reset() { sessions.removeAll() }
 
     public mutating func events(for signal: HookSignal, workloads: [WorkloadRecord] = [], now: Date = Date()) throws -> [WorkloadEvent] {
+        try events(for: signal, workloads: workloads, now: now, clock: nil)
+    }
+
+    mutating func events(for signal: HookSignal, workloads: [WorkloadRecord], at clock: ClockSample) throws -> [WorkloadEvent] {
+        try events(for: signal, workloads: workloads, now: clock.wallDate, clock: clock)
+    }
+
+    private mutating func events(for signal: HookSignal, workloads: [WorkloadRecord],
+                                 now: Date, clock: ClockSample?) throws -> [WorkloadEvent] {
         try signal.validate()
         guard (-5...60).contains(now.timeIntervalSince(signal.capturedAt)) else { throw ControlError.invalid }
         let key = signal.source.rawValue + ":" + signal.sessionID
         guard sessions[key] != nil || sessions.count < 128 else { throw ControlError.busy }
         // Borrow the dictionary entry so inserting a nonce doesn't copy its entire history.
-        return Self.route(signal, workloads: workloads, session: &sessions[key, default: Session()])
+        return Self.route(signal, workloads: workloads, clock: clock, session: &sessions[key, default: Session()])
     }
 
-    private static func route(_ signal: HookSignal, workloads: [WorkloadRecord], session: inout Session) -> [WorkloadEvent] {
+    private static func route(_ signal: HookSignal, workloads: [WorkloadRecord],
+                              clock: ClockSample?, session: inout Session) -> [WorkloadEvent] {
         guard signal.capturedAt >= session.sessionBoundary else { return [] }
         let late = signal.capturedAt < session.latest
         let state: WorkloadState
@@ -124,11 +135,27 @@ public struct HookRouter: Sendable {
         case "Interrupt", "SessionEnd": state = .unknown
         default: return []
         }
+        // Even a wait or stop for an unseen child must fence a delayed start.
+        // It can arrive before that child's first event has reached the registry.
+        if state != .working { session.lastInterruption = max(session.lastInterruption, signal.capturedAt) }
         let disconnect = signal.eventName == "SessionEnd" || (signal.eventName == "Interrupt" && signal.taskID == nil)
         let correlatedTurn = signal.turnID ?? signal.taskID.flatMap { taskID in workloads.first {
             $0.source == signal.source && $0.sessionID == signal.sessionID && $0.taskID == taskID
         }?.turnID }
-        if late && !disconnect {
+        if late && signal.eventName == "SubagentStart" {
+            // A sibling may have arrived first. Require an explicit turn plus
+            // the applied, still-live parent. A wall clock alone cannot prove it.
+            guard let clock, let turn = signal.turnID, let child = signal.taskID,
+                  signal.capturedAt > session.lastInterruption,
+                  session.latestByTarget[Target(turn: turn, task: child)] == nil,
+                  let parent = session.latestByTarget[Target(turn: turn, task: nil)],
+                  parent.date >= session.sessionBoundary, parent.date <= signal.capturedAt,
+                  workloads.contains(where: {
+                      $0.source == signal.source && $0.sessionID == signal.sessionID &&
+                      $0.turnID == turn && $0.taskID == nil && $0.sequence == parent.sequence &&
+                      $0.state == .working && $0.isHolding(at: clock)
+                  }) else { return [] }
+        } else if late && !disconnect {
             // A sibling may have already reported newer work. Only a correlated
             // transition for a known, older target can bypass the session cutoff.
             guard let turn = correlatedTurn,

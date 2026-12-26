@@ -171,6 +171,12 @@ turn's request within its original maximum. Waiting uses a configurable grace
 (30 seconds–10 minutes, default two minutes). A parent ending does not cancel an
 active subtask. Session disconnect/cancel is unknown, never success.
 
+Parallel child hooks can arrive out of order. LidPilot can accept a delayed
+first start if it names both the child and turn, the matching parent is still
+working under a live hold, and no wait, stop or cancellation intervened.
+Missing or ambiguous events do not prove that a new child is working.
+The usual admission checks, replay limits and original parent deadline apply.
+
 **Claude limitation:** main-turn Stop, failure, and waiting signals without a
 turn ID cannot safely distinguish an older turn from a newer prompt. Those
 signals do not end or shorten the newest turn. Its last confirmed work state

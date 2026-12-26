@@ -40,6 +40,50 @@ import LidPilotCore
         #expect(try copy.events(for: signal(512), now: now).isEmpty)
     }
 
+    @Test(arguments: ["none", "Stop", "PermissionRequest", "Interrupt", "SessionEnd", "SubagentStop",
+                      "childWait", "siblingStop", "SessionStart", "expired", "missingParent", "earlierThanParent"])
+    func delayedChildStartRequiresConfirmedParentAndUninterruptedWork(boundary: String) async throws {
+        let (c, p, _, _) = setup()
+        try c.armWorkloads()
+        let now = p.now().wallDate
+        func send(_ name: String, _ seconds: Double, task: String? = nil, turn: String? = "turn") async throws {
+            let signal = HookSignal(source: .codex, adapterVersion: "0.154.0", eventName: name,
+                                    sessionID: "session", turnID: turn, taskID: task,
+                                    capturedAt: now.addingTimeInterval(seconds))
+            try await c.handleHook(signal, mode: .display, policy: SafetyPolicy(), options: WorkloadOptions())
+        }
+        try await send("UserPromptSubmit", -5)
+        let parentDeadline = c.workloads.records.first?.hardDeadline
+        try await send("SubagentStart", -1, task: "first")
+        switch boundary {
+        case "SubagentStop": try await send(boundary, -2, task: "second")
+        case "childWait": try await send("PermissionRequest", -2, task: "second")
+        case "siblingStop": try await send("SubagentStop", 0, task: "first")
+        case "Stop", "PermissionRequest", "Interrupt": try await send(boundary, -2)
+        case "SessionEnd", "SessionStart": try await send(boundary, -2, turn: nil)
+        case "expired":
+            // Same wall date, but the parent's continuous-clock hold has expired.
+            p.time += 901
+            p.wallAdvance -= 901
+            p.advanceWallOnClockCall = p.clockCallCount + 1
+        default: break
+        }
+        let turn = boundary == "missingParent" ? "other" : "turn"
+        let start = boundary == "earlierThanParent" ? -6.0 : -3.0
+        try await send("SubagentStart", start, task: "second", turn: turn)
+        let child = c.workloads.records.first { $0.taskID == "second" }
+        if boundary == "none" {
+            #expect(child?.state == .working && c.protectedWorkloads.count == 3)
+            #expect(c.workloads.records.first?.hardDeadline == parentDeadline)
+            p.time += 1
+            try await send("SubagentStart", start, task: "second")
+            #expect(c.workloads.records.first { $0.taskID == "second" } == child)
+        } else {
+            #expect(child == nil)
+        }
+        await c.stop()
+    }
+
     @Test(arguments: [false, true])
     func hookReplaysStayBlockedUntilStopOrDisarm(disarm: Bool) async throws {
         let (controller, platform, _, _) = setup()

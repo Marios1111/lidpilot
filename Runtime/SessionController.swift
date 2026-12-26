@@ -179,7 +179,7 @@ public enum SessionPhase: String, Codable, Sendable {
 
     public func handleHook(_ signal: HookSignal, mode: Mode, policy: SafetyPolicy, options: WorkloadOptions) async throws {
         guard integrationsArmed else { throw RuntimeFailure.unavailable("Task hooks are disarmed.") }
-        let events = try hookRouter.events(for: signal, workloads: workloads.records, now: clock.now().wallDate)
+        let events = try hookRouter.events(for: signal, workloads: workloads.records, at: clock.now())
         for event in events {
             try await handleWorkload(event, mode: mode, policy: policy, options: options)
         }
