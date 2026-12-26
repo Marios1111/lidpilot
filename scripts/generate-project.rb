@@ -147,6 +147,8 @@ def configure_target_settings(target, info_plist, helper: false)
     else
       config.build_settings["GENERATE_INFOPLIST_FILE"] = "NO"
       config.build_settings["ASSETCATALOG_COMPILER_APPICON_NAME"] = "AppIcon"
+      # Use the user's system accent. The catalog contains no named accent.
+      config.build_settings.delete("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME")
     end
   end
 end
