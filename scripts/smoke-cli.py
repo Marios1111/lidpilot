@@ -7,11 +7,14 @@ from pathlib import Path
 import pty
 import select
 import signal
-import socket
 import subprocess
 import sys
 import tempfile
 import time
+import uuid
+
+if not __debug__:
+    raise SystemExit("CLI smoke tests require Python assertions. Remove -O and PYTHONOPTIMIZE.")
 
 root = Path(__file__).resolve().parents[1]
 derived = Path(os.environ.get("LIDPILOT_DERIVED_DATA", f"/private/tmp/lidpilot-{os.getuid()}/DerivedData"))
@@ -20,17 +23,16 @@ app = bundle / "Contents/MacOS/LidPilot"
 cli = bundle / "Contents/MacOS/lidpilot-cli"
 signature = subprocess.run(["codesign", "-d", "--verbose=2", str(bundle)], capture_output=True, text=True)
 assert signature.returncode == 0 and "Signature=adhoc" in signature.stderr
-assert any(b"LIDPILOT_CONTROL_TESTING" in path.read_bytes() for path in app.parent.iterdir() if path.is_file())
 assert cli.is_file() and not os.path.samefile(app, cli)
-endpoint = Path(f"/private/tmp/lidpilot-control-{os.getuid()}/preview.sock")
-if endpoint.exists():
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
-        probe.settimeout(1)
-        assert probe.connect_ex(str(endpoint)) != 0, "Close the previous mock preview before this test."
+assert any(b"LIDPILOT_CONTROL_TESTING" in data and b"LIDPILOT_PREVIEW_ID" in data
+           for path in app.parent.iterdir() if path.is_file() and path != cli
+           for data in (path.read_bytes(),))
+assert b"--preview" in cli.read_bytes() and b"LIDPILOT_PREVIEW_ID" in cli.read_bytes()
 
 
 def invoke(*args, expected=0, payload=None):
-    result = subprocess.run([str(cli), "--preview", *args], input=payload, capture_output=True, text=True, timeout=10)
+    result = subprocess.run([str(cli), "--preview", *args], env=environment, input=payload,
+                            capture_output=True, text=True, timeout=10)
     assert result.returncode == expected, (args, result.returncode, result.stdout, result.stderr)
     return result
 
@@ -49,8 +51,9 @@ def hook(event, turn="turn", **fields):
 def tty_command(command, input_bytes, expected):
     child, terminal = pty.fork()
     if child == 0:
-        os.execv(str(cli), [str(cli), "--preview", "run", "--mode", "display", "--", "/bin/sh", "-c", command])
+        os.execve(str(cli), [str(cli), "--preview", "run", "--mode", "display", "--", "/bin/sh", "-c", command], environment)
     output = b""
+    reaped = False
     try:
         end = time.monotonic() + 8
         while b"READY" not in output and time.monotonic() < end:
@@ -61,6 +64,7 @@ def tty_command(command, input_bytes, expected):
         while time.monotonic() < end:
             pid, result = os.waitpid(child, os.WNOHANG)
             if pid:
+                reaped = True
                 assert os.waitstatus_to_exitcode(result) == expected, (result, output)
                 return
             if select.select([terminal], [], [], 0.1)[0]:
@@ -71,21 +75,30 @@ def tty_command(command, input_bytes, expected):
         raise AssertionError("TTY command did not complete")
     finally:
         os.close(terminal)
-        try:
-            os.kill(child, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
+        if not reaped:
+            try:
+                os.kill(child, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
 
 
-environment = dict(os.environ, LIDPILOT_UI_TESTING="1", LIDPILOT_CONTROL_TESTING="1")
+preview_id = str(uuid.uuid4()).upper()
+endpoint = Path(f"/private/tmp/lidpilot-preview-{preview_id}/preview.sock")
 with tempfile.TemporaryDirectory(prefix="lidpilot-cli-smoke-", dir="/private/tmp") as directory:
+    environment = dict(os.environ, LIDPILOT_UI_TESTING="1", LIDPILOT_CONTROL_TESTING="1",
+                       LIDPILOT_PREVIEW_ID=preview_id, HOME=directory, CFFIXED_USER_HOME=directory)
+    environment.pop("LIDPILOT_PREVIEW_CAPTURE_DIR", None)
+    endpoint.parent.mkdir(mode=0o700)
     with open(Path(directory) / "app.log", "w") as log:
         process = subprocess.Popen([str(app)], env=environment, stdout=log, stderr=log)
         try:
             end = time.monotonic() + 10
             ready = False
             while time.monotonic() < end and process.poll() is None:
-                check = subprocess.run([str(cli), "--preview", "status"], capture_output=True, timeout=2)
+                if not endpoint.is_socket():
+                    time.sleep(0.1)
+                    continue
+                check = subprocess.run([str(cli), "--preview", "status"], env=environment, capture_output=True, timeout=2)
                 if check.returncode == 0:
                     ready = True
                     break
@@ -152,9 +165,16 @@ with tempfile.TemporaryDirectory(prefix="lidpilot-cli-smoke-", dir="/private/tmp
                 print("PASS: 65 seconds of continuous hooks do not starve the helper heartbeat.")
             print("PASS: real CLI/app IPC, overlapping requests, hooks/continuation/subtasks, privacy, Off, exit status, TTY input/Ctrl-C, reversible install/config.")
         finally:
-            if process.poll() is None:
-                try:
-                    invoke("stop")
-                finally:
-                    process.terminate()
-                    process.wait(timeout=10)
+            try:
+                if process.poll() is None:
+                    try:
+                        if ready:
+                            invoke("stop")
+                    finally:
+                        process.terminate()
+                        process.wait(timeout=10)
+            finally:
+                if process.poll() is not None:
+                    if endpoint.is_socket():
+                        endpoint.unlink()
+                    endpoint.parent.rmdir()

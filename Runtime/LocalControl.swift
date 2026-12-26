@@ -126,7 +126,15 @@ public enum ControlError: Error, LocalizedError, Equatable {
 public enum LocalControl {
     public static let maximumFrame = 256 * 1024
     public static func path(channel: String) -> String {
-        "/private/tmp/lidpilot-control-\(getuid())/\(channel).sock"
+        #if DEBUG
+        // A test run must never send Stop to another open preview. Accept only
+        // a UUID under the fixed preview prefix, never an arbitrary socket path.
+        if channel == "preview", let raw = ProcessInfo.processInfo.environment["LIDPILOT_PREVIEW_ID"],
+           let id = UUID(uuidString: raw) {
+            return "/private/tmp/lidpilot-preview-\(id.uuidString)/preview.sock"
+        }
+        #endif
+        return "/private/tmp/lidpilot-control-\(getuid())/\(channel).sock"
     }
 
     static func directory(for path: String, create: Bool) throws {
