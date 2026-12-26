@@ -148,6 +148,19 @@ with tempfile.TemporaryDirectory(prefix="lidpilot-cli-smoke-", dir="/private/tmp
             hook("SessionStart")
             assert status()["phase"] == "off"
             hook("UserPromptSubmit")
+            first = status()
+            initial_report = Path(directory) / "first-task.json"
+            invoke("diagnostics", "--output", str(initial_report))
+            initial = json.loads(initial_report.read_text())["diagnostics"]
+            assert [row["state"] for row in initial[-2:]] == ["starting", "active"]
+            for index in range(24):
+                hook("PreToolUse", tool_use_id=f"check-{index}")
+            renewed = status()
+            assert renewed["workloads"][0]["sequence"] == first["workloads"][0]["sequence"] + 24
+            assert renewed["generation"] == first["generation"] + 24 and renewed["helper"]["leaseActive"]
+            renewal_report = Path(directory) / "renewals.json"
+            invoke("diagnostics", "--output", str(renewal_report))
+            assert json.loads(renewal_report.read_text())["diagnostics"] == initial
             hook("SubagentStart", agent_id="child")
             legacy = hook_reply(compact=False)
             compact = hook_reply(compact=True)
@@ -162,10 +175,13 @@ with tempfile.TemporaryDirectory(prefix="lidpilot-cli-smoke-", dir="/private/tmp
             hook("SubagentStop", agent_id="child")
             hook("Stop")
             time.sleep(3.3)
-            assert status()["phase"] == "off"
+            settled = status()
+            assert settled["phase"] == "off", (settled["phase"], [r["state"] for r in settled["workloads"]])
             report = Path(directory) / "report.json"
             invoke("diagnostics", "--output", str(report))
             assert "DO-NOT-EXPORT" not in report.read_text()
+            completed = json.loads(report.read_text())["diagnostics"]
+            assert completed[:len(initial)] == initial and completed[-1]["state"] == "off"
             assert json.loads(invoke("diagnostics", "--output", str(report), expected=73).stderr)["code"] == 73
             invoke("stop")
             hook("PreToolUse", tool_use_id="late")

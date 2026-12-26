@@ -606,7 +606,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     }
 
     private func sessionChanged(_ phase: SessionPhase, _ message: String) {
-        diagnostics.record(phase, message)
+        diagnostics.record(phase, message, workloadRenewal: controller.checkingWorkloadRenewal)
         onStatusChange?()
         scheduleHeartbeat()
         if !isPreview, notify, phase == .paused || phase == .recovery || (phase == .off && message == SessionController.explanation(.deadline)) {

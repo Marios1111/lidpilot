@@ -272,6 +272,33 @@ import LidPilotCore
         #expect(c.phase == .off && a.state == .off && p.flag == .off)
     }
 
+    @Test func onlyLiveRenewalsAreRoutineAndTheyStillCheckTheHelperAndSafety() async throws {
+        let (c, p, a, transport) = setup()
+        var checks: [Bool] = []
+        var phases: [SessionPhase] = []
+        c.onEvent = { [weak c] phase, _ in
+            phases.append(phase)
+            if phase == .starting { checks.append(c?.checkingWorkloadRenewal == true) }
+        }
+        try c.armWorkloads()
+        func send(_ sequence: UInt64, _ state: WorkloadState = .working) async throws {
+            p.time += 1
+            try await c.handleWorkload(event(p, id: "agent", sequence: sequence, state: state, source: .codex),
+                                       mode: .closed, policy: SafetyPolicy(), options: WorkloadOptions())
+        }
+        try await send(1)
+        try await send(2)
+        try await send(3, .waiting)
+        try await send(4)
+        #expect(checks == [false, true, false, false])
+        #expect(phases == [.starting, .active, .starting, .active, .starting, .active, .starting, .active])
+        #expect(transport.requests.filter { $0.operation == .replace }.count == 3)
+        p.thermal = .serious
+        await #expect(throws: RuntimeFailure.self) { try await send(5) }
+        #expect(phases.suffix(3) == [.starting, .stopping, .paused])
+        #expect(p.flag == .off && a.state == .off && !c.integrationsArmed)
+    }
+
     @Test func disarmingAgentHooksPreservesCommandAndManualRequests() async throws {
         let (c, p, _, _) = setup()
         await c.start(mode: .display, duration: .seconds(300), policy: SafetyPolicy())

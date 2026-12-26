@@ -19,15 +19,26 @@
 - The generator failed under the C locale in a Unicode checkout. It now
   checks and regenerates the same target graph and scheme in that fixture.
   Release preflight still rejects reuse of stable build 24.
-- Pending decisions cover unreachable helper maintenance, repetitive
-  renewal logs and delayed sibling starts. Finish clean integration,
-  signed lifecycle and opt-in physical checks separately. Keep live work
-  and user settings intact. The website redesign is local. Review the
-  private font comparison and storyboard before production of a new film.
+- The three follow-up decisions are approved. Enabled helpers require a
+  fresh verified Off reading for both Repair and Remove (`9679e8a`).
+  Delayed sibling starts require the live, applied parent and an
+  uninterrupted turn (`5af2cae`). Six batches of eight parallel children
+  all started, worked and finished in the private CLI fixture.
+- Through `b968771e0fc82fde9fdb3af272c8d32136250106` plus this change,
+  24 unchanged renewals retain one diagnostic pair instead of 25.
+  The isolated CLI test verified the 24 generations and active lease.
+  All 31 hostless and 76 focused runtime tests passed. The file-backed
+  trial in `bench/renewal` used disposable histories of 0, 80 and 2,000 rows.
+- The website uses the selected mixed sans and italic serif heading.
+  Finish the motion review, clean integrated build and gate review. One
+  earlier timed CLI settle check failed under load, then passed in isolation.
+  An AX launch had no preview windows. Keep these observations separate
+  from the socket-only checks. Signed candidate and opt-in physical checks
+  remain outstanding. Review the storyboard before producing the new film.
 - Local evidence is in `/private/tmp/lidpilot-audit-20261226`. The
-  `final-src` archive matches all 274 tracked files at the checkpoint.
-  On resumption compare Git changes since the checkpoint and read the
-  newest gate entries before repeating tests.
+  `final-src` archive began at the 274-file checklist checkpoint and now
+  contains overlays for the three approved changes. On resumption diff
+  against the committed revision and read the newest gate entries.
 
 ## 2026-12-24 — 2.0.4 publication and README
 

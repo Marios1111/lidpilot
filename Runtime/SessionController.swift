@@ -28,6 +28,9 @@ public enum SessionPhase: String, Codable, Sendable {
     }
     public private(set) var keepsDesktopAvailable = false
     public var onEvent: ((SessionPhase, String) -> Void)?
+    /// Only a live, unchanged workload can make the current check routine.
+    /// Observers still receive both phases and every verified lease result.
+    @ObservationIgnored public private(set) var checkingWorkloadRenewal = false
     /// A shorter overlapping request can move the heartbeat without a new phase or log entry.
     public var onRequestsChange: (() -> Void)?
     public var onOwnershipChange: ((Bool) -> Void)?
@@ -211,14 +214,17 @@ public enum SessionPhase: String, Codable, Sendable {
         }
         // The registry validates before committing any change. Mutating it in
         // place avoids copying every retained record for each event.
-        guard try workloads.apply(event, mode: mode, options: options, at: clock.now()) else {
+        let appliedAt = clock.now()
+        guard try workloads.apply(event, mode: mode, options: options, at: appliedAt) else {
             if event.source == .command, event.state == .working,
                existing?.isHolding(at: clock.now()) != true {
                 throw RuntimeFailure.unavailable("This command's protection has ended. Start a new request explicitly.")
             }
             return
         }
-        await applyRequests(policy: policy)
+        let renewing = event.state == .working && existing?.state == .working &&
+            existing?.mode == mode && existing?.isHolding(at: appliedAt) == true
+        await applyRequests(policy: policy, renewingWorkload: renewing)
         if event.state == .working {
             let record = workloads.records.first { $0.source == event.source && $0.sessionID == event.sessionID && $0.turnID == event.turnID && $0.taskID == event.taskID }
             guard phase == .active, let record, record.isHolding(at: clock.now()) else {
@@ -318,7 +324,7 @@ public enum SessionPhase: String, Codable, Sendable {
 
     /// One arbiter feeds the existing assertion/lease path. A display request plus
     /// a closed-lid request has Smart's combined requirements, with independent ends.
-    private func applyRequests(policy: SafetyPolicy, notifyChange: Bool = true) async {
+    private func applyRequests(policy: SafetyPolicy, notifyChange: Bool = true, renewingWorkload: Bool = false) async {
         let now = clock.now()
         if manualDeadline?.isExpired(at: now) == true { manualMode = nil; manualDeadline = nil }
         workloads.expire(at: now)
@@ -355,11 +361,13 @@ public enum SessionPhase: String, Codable, Sendable {
         }
 
         let priorExpired = deadline?.isExpired(at: now) == true
+        let routine = renewingWorkload && phase == .active && effectiveMode == plan.mode &&
+            request?.policy == policy && request?.needsRecalculation(at: now) == false
         let priorGeneration = generation
         let token = advance()
         deadline = plan.end
         request = plan
-        publish(.starting, "Checking power state…")
+        publish(.starting, "Checking power state…", checkingRenewal: routine)
         var recalculate = false
         await enqueue { [self] in
             guard token == generation else { return }
@@ -711,11 +719,12 @@ public enum SessionPhase: String, Codable, Sendable {
     }
 
     private func advance() -> UInt64 { generation += 1; return generation }
-    private func publish(_ phase: SessionPhase, _ text: String) {
+    private func publish(_ phase: SessionPhase, _ text: String, checkingRenewal: Bool = false) {
         if self.phase == phase, phase == .recovery || phase == .unverified {
             if message != text { message = text }
             return
         }
+        checkingWorkloadRenewal = checkingRenewal
         self.phase = phase
         if phase == .active || phase == .off { lastConfirmedOperation = text }
         message = text

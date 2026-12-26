@@ -4,6 +4,39 @@ import LidPilotCore
 import LidPilotRuntime
 
 @MainActor final class SessionPresentationTests: XCTestCase {
+    func testRenewalHistoryKeepsChangedResultsFailuresAndInterveningEvents() {
+        let history = DiagnosticsStore(persist: false)
+        func check() { history.record(.starting, "Check", workloadRenewal: true) }
+        func messages() -> [String] { history.recentEntries().map(\.message) }
+        history.record(.starting, "Check")
+        history.record(.active, "Screen on")
+        check()
+        history.record(.active, "Screen on")
+        XCTAssertEqual(messages(), ["Check", "Screen on"])
+        check()
+        history.record(.active, "Screen dimmed")
+        XCTAssertEqual(messages(), ["Check", "Screen on", "Check", "Screen dimmed"])
+        check()
+        history.record(.active, "Another task ended")
+        history.record(.active, "Screen dimmed")
+        XCTAssertEqual(messages().suffix(3), ["Check", "Another task ended", "Screen dimmed"])
+
+        history.record(.starting, "Check")
+        history.record(.active, "Screen dimmed")
+        check()
+        history.record(.stopping, "Releasing")
+        history.record(.recovery, "Cleanup needs attention")
+        XCTAssertEqual(messages().suffix(5), ["Check", "Screen dimmed", "Check", "Releasing", "Cleanup needs attention"])
+        history.clear()
+        check()
+        history.record(.active, "Screen dimmed")
+        XCTAssertEqual(messages(), ["Check", "Screen dimmed"])
+        check()
+        history.clear()
+        history.record(.paused, "Battery cutoff")
+        XCTAssertEqual(messages(), ["Battery cutoff"])
+    }
+
     func testCancellingInvalidShortcutKeepsThePreviousBinding() throws {
         let suite = "com.lidpilot.CancelShortcut.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
