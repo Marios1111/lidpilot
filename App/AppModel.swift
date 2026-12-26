@@ -1,3 +1,4 @@
+import Accessibility
 import AppKit
 import Observation
 import ServiceManagement
@@ -282,6 +283,13 @@ enum DurationChoice: String, CaseIterable, Identifiable {
             }
         }
     }
+    enum StatusCopyResult: String {
+        case copied = "Status copied"
+        case failed = "Copy failed"
+    }
+    private(set) var statusCopyResult: StatusCopyResult?
+    @ObservationIgnored private var copyReset: Task<Void, Never>?
+
     func copyStatus() {
         let snapshot = controller.observation
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
@@ -302,8 +310,22 @@ enum DurationChoice: String, CaseIterable, Identifiable {
             "Sleep override (last read-back): \(controller.helperState?.flag.rawValue ?? "unknown")",
             "Physical panel power: not measured"
         ]
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
+        let result: StatusCopyResult = writeStatus(lines.joined(separator: "\n")) ? .copied : .failed
+        copyReset?.cancel()
+        statusCopyResult = result
+        if !isPreview { AccessibilityNotification.Announcement(result.rawValue).post() }
+        copyReset = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(2.4)) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.statusCopyResult = nil
+        }
+    }
+
+    private func writeStatus(_ text: String) -> Bool {
+        guard !isPreview else { return false }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        return pasteboard.setString(text, forType: .string)
     }
 
     func exportDiagnostics(_ report: String) {

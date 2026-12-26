@@ -495,6 +495,7 @@ struct SettingsView: View {
                         exportPreview = Report(text: model.diagnosticReport())
                     }
                     Button("Clear Events") { model.diagnostics.clear() }
+                    StatusCopyFeedback(result: model.statusCopyResult)
                 }
                 if let error = model.diagnostics.storageError { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
             }

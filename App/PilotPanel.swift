@@ -3,6 +3,30 @@ import SwiftUI
 import LidPilotCore
 import LidPilotRuntime
 
+/// Separate from the session state so copy feedback can never hide a warning.
+struct StatusCopyFeedback: View {
+    let result: AppModel.StatusCopyResult?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            label(.copied).hidden().accessibilityHidden(true)
+            if let result {
+                label(result).transition(.opacity.combined(with: .offset(y: 2)))
+            }
+        }
+        .font(.caption.weight(.medium))
+        .fixedSize()
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: result != nil)
+    }
+
+    private func label(_ value: AppModel.StatusCopyResult) -> some View {
+        Label(value.rawValue, systemImage: value == .copied ? "checkmark" : "exclamationmark.circle")
+            .labelStyle(.titleAndIcon)
+            .accessibilityLabel(value.rawValue)
+    }
+}
+
 struct PilotPanel: View {
     let model: AppModel
     #if DEBUG
@@ -49,7 +73,10 @@ struct PilotPanel: View {
         HStack(spacing: 10) {
             PilotMark(size: 38)
             VStack(alignment: .leading, spacing: 3) {
-                Text("LidPilot").font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 10) {
+                    Text("LidPilot").font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    StatusCopyFeedback(result: model.statusCopyResult)
+                }
                 HStack(spacing: 5) {
                     Circle().fill(controller.phase.color).frame(width: 7, height: 7)
                     Text(model.menuBarStatus).font(.subheadline.weight(.medium))
