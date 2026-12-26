@@ -343,26 +343,49 @@ struct SettingsView: View {
                 }.disabled(model.updater?.isBusy == true || model.controller.updateBarrier)
                 Text(model.updateOwnership.selectionDescription + ". You can choose a method if detection is incorrect.")
                     .font(.caption).foregroundStyle(.supportingText)
-                if model.updateOwnership.method == .homebrew {
-                    Text("Turn Off before running brew upgrade --cask lidpilot. Homebrew owns replacement; Sparkle is disabled.")
-                        .font(.caption).foregroundStyle(.supportingText).textSelection(.enabled)
-                } else if model.updateOwnership.method == .manual {
-                    Link("Download a signed release", destination: URL(string: "https://lidpilot.app")!)
-                }
             }
-            Section("In-app updates") {
-                if let updater = model.updater {
-                    Text(updater.status).font(.subheadline).foregroundStyle(.supportingText)
-                    Toggle("Check for updates automatically", isOn: Binding(get: { updater.automaticChecks }, set: { updater.automaticChecks = $0 }))
-                        .disabled(!updater.configured || model.updateOwnership.method != .sparkle)
-                    Button("Check for Updates…") { updater.check() }
-                        .disabled(!updater.canCheck || model.controller.hasSession)
+            if model.updateOwnership.method == .sparkle {
+                Section("In-app updates") {
+                    if let updater = model.updater {
+                        Text(updater.status).font(.subheadline).foregroundStyle(.supportingText)
+                        Toggle("Check for updates automatically", isOn: Binding(get: { updater.automaticChecks }, set: { updater.automaticChecks = $0 }))
+                            .disabled(!updater.configured || updater.isBusy || model.controller.updateBarrier)
+                        Button("Check for Updates…") { updater.check() }.disabled(!updater.canCheck)
+                        if model.controller.integrationsArmed {
+                            Text("Turn off Agent Tasks and finish any sessions before checking for updates.")
+                            Button("Open Agent Tasks") { section = .agents }
+                        } else if model.controller.hasSession {
+                            Text("Turn off your sessions before checking for updates.")
+                        }
+                    }
+                    Text("Automatic checks run about once a day when enabled. Keep the lid open to install. LidPilot checks helper cleanup before installing.")
+                        .font(.caption).foregroundStyle(.supportingText)
                 }
+            } else {
+                externalUpdates
             }
-            Section {
-                Text("Automatic checks run about once a day when enabled. To install, open the lid and turn off sessions. LidPilot verifies helper cleanup before installing.")
+        }
+    }
+
+    private var externalUpdates: some View {
+        Section("Before replacing LidPilot") {
+            if let updater = model.updater {
+                Text(updater.status).font(.subheadline).foregroundStyle(.supportingText)
+            }
+            Text("Keep the lid open. Turn off Agent Tasks and all sessions. Wait for Off and resolve any recovery warning before continuing.")
+            Text("Disable Launch at login in General. In Helper & Recovery, remove the helper if installed and wait for confirmation. Then quit LidPilot normally.")
+            Button("Open Helper & Recovery") { section = .helper }
+            if model.updateOwnership.method == .homebrew {
+                Text("After cleanup, run these commands in Terminal.")
                     .font(.caption).foregroundStyle(.supportingText)
+                Text("brew update\nbrew upgrade --cask --greedy Marios1111/tap/lidpilot")
+                    .font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
+                Link("Homebrew upgrade and removal guide ↗", destination: URL(string: "https://github.com/Marios1111/lidpilot/blob/main/docs/HOMEBREW.md")!)
+            } else {
+                Link("Download a signed release ↗", destination: URL(string: "https://lidpilot.app/#download")!)
             }
+            Text("Keep your hooks and command-line link for upgrades. After replacing the app, enable the helper and Launch at login again if needed.")
+                .font(.caption).foregroundStyle(.supportingText)
         }
     }
     private var diagnostics: some View {

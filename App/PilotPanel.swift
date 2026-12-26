@@ -64,7 +64,7 @@ struct PilotPanel: View {
             Menu {
                 Button("Copy Status") { model.copyStatus() }
                 Button("Check for Updates…") { model.updater?.check() }
-                    .disabled(model.updater?.canCheck != true || controller.hasSession)
+                    .disabled(model.updater?.canCheck != true)
                 Button("Welcome & Help") { model.openWelcome?() }
                 Divider()
                 Button("Quit LidPilot") { NSApp.terminate(nil) }.keyboardShortcut("q")
