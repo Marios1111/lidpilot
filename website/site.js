@@ -1,9 +1,9 @@
 'use strict';
 
 const modes = {
-  follow: ['follow-lid.png', 'Screen on when open. Mac awake when closed.'],
-  screen: ['keep-screen-on.png', 'Keep the display awake. No helper needed.'],
-  running: ['keep-mac-running.png', 'Keep your Mac awake while the display can sleep.']
+  follow: ['follow-lid.png', 'Closing the lid dims the display and keeps your Mac awake.'],
+  screen: ['keep-screen-on.png', 'Keep the display awake without the helper.'],
+  running: ['keep-mac-running.png', 'Your Mac stays awake and the display can sleep.']
 };
 const preview = document.querySelector('#product-image');
 const description = document.querySelector('#mode-description');

@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LidPilot — Keep your Mac awake, open or closed</title>
+  <title>LidPilot keeps your Mac awake, open or closed</title>
   <meta name="description" content="Keep a build running with your MacBook closed, or keep your screen on for a lecture. A free, open-source menu bar app for Apple silicon MacBooks.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e1edf6">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101e36">
   <link rel="canonical" href="https://lidpilot.app/">
-  <meta property="og:title" content="LidPilot — Keep your Mac awake, open or closed">
+  <meta property="og:title" content="LidPilot keeps your Mac awake, open or closed">
   <meta property="og:description" content="Keep your screen on for a lecture or let a build run with the lid closed. Free and open source for macOS.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://lidpilot.app/">
@@ -42,19 +42,13 @@
     <section class="hero" aria-labelledby="headline">
       <div class="hero-layout wrap">
         <div class="intro">
-          <h1 id="headline">Close the lid.<br><em>Keep going.</em></h1>
-          <p>Keep a build running with your MacBook closed, or keep your screen on for a lecture. LidPilot puts both in your menu bar.</p>
+          <h1 id="headline">Keep your <br><em>Mac awake</em></h1>
+          <p>Close the lid while a build runs or keep your screen on during a lecture. Set a timer in the menu bar.</p>
           <div class="hero-actions">
-            <a class="button" href="https://github.com/Marios1111/lidpilot/releases/download/v2.0.4/LidPilot-2.0.4.dmg">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-              Download for Mac
-            </a>
-            <a class="watch" href="#film">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke="none"/></svg>
-              Watch the intro
-            </a>
+            <a class="button" href="https://github.com/Marios1111/lidpilot/releases/download/v2.0.4/LidPilot-2.0.4.dmg">Download for Mac</a>
+            <a class="watch" href="#film">Watch the intro</a>
           </div>
-          <p class="requirements">Free <span>·</span> Apple silicon MacBooks <span>·</span> macOS 15+</p>
+          <p class="requirements">Free for Apple silicon MacBooks running macOS 15 or later.</p>
           <div class="horizon" aria-hidden="true">
             <div class="sun"></div>
             <img src="assets/coast.svg" alt="" fetchpriority="high">
@@ -71,15 +65,14 @@
             <button type="button" data-mode="screen" aria-pressed="false">Keep Screen On</button>
             <button type="button" data-mode="running" aria-pressed="false">Keep Mac Running</button>
           </div>
-          <p id="mode-description" aria-live="polite">Screen on when open. Mac awake when closed.</p>
+          <p id="mode-description" aria-live="polite">Closing the lid dims the display and keeps your Mac awake.</p>
         </div>
       </div>
     </section>
 
     <section class="walkthrough wrap section" id="experience" aria-labelledby="session-title">
       <div>
-        <p class="eyebrow">How it works</p>
-        <h2 id="session-title">Set a timer.<br>Or stop it yourself.</h2>
+        <h2 id="session-title">How it works</h2>
         <ol class="steps">
           <li><strong>Pick a mode.</strong> Keep Screen On leaves lid behavior to macOS. Keep Mac Running lets the display sleep. Follow Lid switches between the two. Closed-lid modes need helper approval.</li>
           <li><strong>Choose when to stop.</strong> Set a duration, an end time or “Until I stop”. Change modes mid-session and your deadline stays the same.</li>
@@ -103,9 +96,8 @@
     <section id="agents" aria-labelledby="agents-title">
       <div class="wrap section agent-layout">
         <div>
-          <p class="eyebrow">Agent Tasks <span>· Experimental</span></p>
-          <h2 id="agents-title">Keep local AI<br>tasks running.</h2>
-          <p>LidPilot can keep your Mac awake while Codex or Claude Code works locally. Switch off Agent Tasks at any time without stopping your own timer.</p>
+          <h2 id="agents-title">Agent Tasks</h2>
+          <p>This experimental option can keep your Mac awake during local Codex or Claude Code tasks. Turning it off leaves your own timer running.</p>
           <details class="setup">
             <summary>Set up Agent Tasks</summary>
             <ol>
@@ -118,37 +110,28 @@
           </details>
         </div>
         <figure class="example">
-          <figcaption>Two sessions, one Mac</figcaption>
-          <div class="timeline" aria-hidden="true">
+          <figcaption>Overlapping sessions</figcaption>
+          <div class="timeline" role="img" aria-label="A one-hour timer starts at 9:00. A 30-minute Codex turn starts at 9:15.">
             <div class="track manual"><span>Manual timer</span><strong>1 hour</strong></div>
             <div class="track agent"><span>Codex turn</span><strong>30 min</strong></div>
             <div class="times"><span>9:00</span><span>9:15</span><span>9:30</span><span>9:45</span><span>10:00</span></div>
           </div>
-          <p>In this example, Codex finishes at 9:45. Your one-hour session keeps the Mac awake until 10:00.</p>
+          <p>In this example, Codex finishes at 9:45. Your timer keeps the Mac awake until 10:00.</p>
         </figure>
       </div>
     </section>
 
     <section id="download" class="wrap section" aria-labelledby="download-title">
       <div class="install-heading">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="assets/icon-dark.png">
-          <img src="assets/icon-light.png" width="92" height="92" loading="lazy" alt="">
-        </picture>
-        <div>
-          <h2 id="download-title">Get LidPilot</h2>
-          <p>Free and open source for Apple silicon MacBooks running macOS 15 or later.</p>
-        </div>
+        <h2 id="download-title">Get LidPilot</h2>
+        <p>Free and open source for Apple silicon MacBooks running macOS 15 or later.</p>
       </div>
       <div class="install-options">
         <div>
-          <h3>Download the app</h3>
+          <h3>Install from a disk image</h3>
           <p>Open the disk image, drag LidPilot to Applications and open it. LidPilot starts Off. Look for the laptop icon in your menu bar.</p>
-          <a class="button" href="https://github.com/Marios1111/lidpilot/releases/download/v2.0.4/LidPilot-2.0.4.dmg">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-            Download for Mac
-          </a>
-          <p class="release">LidPilot 2.0.4 · Signed and notarized</p>
+          <a class="button" href="https://github.com/Marios1111/lidpilot/releases/download/v2.0.4/LidPilot-2.0.4.dmg">Download for Mac</a>
+          <p class="release">LidPilot 2.0.4 is signed and notarized.</p>
           <div class="verification">
             <a href="https://github.com/Marios1111/lidpilot/releases/tag/v2.0.4">Release notes</a>
             <a href="updates/manifest.json">SHA-256 checksums</a>
@@ -156,13 +139,10 @@
         </div>
         <div id="homebrew-install">
           <h3>Install with Homebrew</h3>
-          <p>Already use Homebrew? Run this command in Terminal to install LidPilot from the project’s tap.</p>
+          <p>Run this command in Terminal to install from the LidPilot tap.</p>
           <div class="command">
             <code id="brew-command">brew install --cask Marios1111/tap/lidpilot</code>
-            <button type="button" data-copy-command="brew-command" aria-label="Copy Homebrew install command" aria-describedby="brew-copy-status" hidden>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15.5 4.5A3 3 0 0 0 13 3H6a3 3 0 0 0-3 3v7a3 3 0 0 0 1.5 2.5"/></svg>
-              Copy
-            </button>
+            <button type="button" data-copy-command="brew-command" aria-label="Copy Homebrew install command" aria-describedby="brew-copy-status" hidden>Copy</button>
           </div>
           <p id="brew-copy-status" role="status" aria-live="polite"></p>
         </div>
@@ -173,8 +153,7 @@
     <section id="questions" aria-labelledby="questions-title">
       <div class="wrap section questions-layout">
         <div>
-          <p class="eyebrow">FAQ</p>
-          <h2 id="questions-title">Good to know.</h2>
+          <h2 id="questions-title">Common questions</h2>
           <a class="support" href="https://github.com/Marios1111/lidpilot/issues">Get help on GitHub <span aria-hidden="true">↗</span></a>
         </div>
         <div class="faq-list">
@@ -223,7 +202,6 @@
       </picture>
       LidPilot
     </a>
-    <p>Your Mac. On your time.</p>
     <nav aria-label="Footer">
       <a href="https://github.com/Marios1111/lidpilot">Source</a>
       <a href="https://github.com/Marios1111/lidpilot/blob/main/LICENSE">MIT license</a>

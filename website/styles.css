@@ -3,12 +3,10 @@
   --paper: #fcfcfa;
   --ink: #132333;
   --text: #435365;
-  --muted: #566578;
   --link: #16517a;
   --line: #d3dce2;
   --wash: #eff3f5;
   --sky: #e1edf6;
-  --dawn: #fff3dc;
   --hero-ink: #102338;
   --hero-text: #31475c;
   --hero-accent: #305972;
@@ -28,17 +26,8 @@
 body, h1, h2, h3, p, figure, ol { margin: 0 }
 html { scroll-padding-top: 20px }
 [hidden] { display: none !important }
-img, picture, video, svg { display: block }
+img, picture, video { display: block }
 img, video { max-width: 100%; height: auto }
-svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 a {
   color: var(--link);
   text-decoration-thickness: 1px;
@@ -65,15 +54,7 @@ h2 {
 }
 h3 { font-weight: 610; font-size: 24px; letter-spacing: -.023em }
 .wrap { width: min(1180px, 100% - 2 * var(--gutter)); margin-inline: auto }
-.section { padding-block: clamp(76px, 8vw, 122px) }
-.eyebrow {
-  margin-bottom: 20px;
-  color: var(--link);
-  font-size: .75rem;
-  font-weight: 660;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
+.section { padding-block: clamp(64px, 8vw, 128px) }
 .skip {
   position: fixed;
   inset: 12px auto auto 12px;
@@ -95,23 +76,23 @@ h3 { font-weight: 610; font-size: 24px; letter-spacing: -.023em }
   z-index: 2;
   min-height: 90px;
   color: var(--hero-ink);
-  gap: 34px;
+  gap: 32px;
 }
-.masthead a, nav a, .brand, .button, .watch { color: inherit; text-decoration: none }
+.masthead a, nav a, .brand, .button { color: inherit; text-decoration: none }
 .brand { gap: 6px; font-size: 23px; letter-spacing: -.03em; font-weight: 650 }
 .brand img { margin-left: -4px }
 nav, .repo, .nav-install, .watch { font-size: .91rem; font-weight: 530; letter-spacing: -.012em }
-nav { gap: clamp(20px, 2.8vw, 44px) }
+nav { gap: clamp(20px, 2.8vw, 48px) }
 nav a, .repo { padding-block: 12px }
 nav a:hover, .repo:hover, .watch:hover { text-decoration: underline; text-underline-offset: .3em }
 .masthead nav { margin-left: auto }
-.repo { gap: 5px }
+.repo { gap: 4px }
 .repo span, .support span { font-size: 1.1em }
 .masthead .nav-install {
   border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
   justify-content: center;
   border-radius: 12px;
-  padding: 11px 18px;
+  padding: 12px 20px;
 }
 .nav-install:hover { background: #ffffff30 }
 
@@ -121,7 +102,7 @@ nav a:hover, .repo:hover, .watch:hover { text-decoration: underline; text-underl
   isolation: isolate;
   overflow: hidden;
   color: var(--hero-ink);
-  background: linear-gradient(174deg, var(--sky) 0%, var(--dawn) 72%);
+  background: var(--sky);
 }
 .horizon, .horizon img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1 }
 .sun {
@@ -132,8 +113,7 @@ nav a:hover, .repo:hover, .watch:hover { text-decoration: underline; text-underl
   top: 52%;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: linear-gradient(#ffbd8b, #ff8766);
-  box-shadow: 0 0 100px 40px #ffcb9261;
+  background: #ffbd8b;
   z-index: -2;
 }
 .hero-layout {
@@ -141,9 +121,9 @@ nav a:hover, .repo:hover, .watch:hover { text-decoration: underline; text-underl
   grid-template-columns: 1.14fr 1fr;
   align-items: center;
   gap: 32px;
-  padding-block: clamp(112px, 8.7vw, 140px) 36px;
+  padding-block: clamp(112px, 8.7vw, 144px) 32px;
 }
-.intro { padding-bottom: clamp(134px, 12vw, 178px) }
+.intro { padding-bottom: clamp(128px, 12vw, 176px) }
 h1 {
   font-weight: 600;
   font-size: clamp(64px, 6.8vw, 99px);
@@ -158,7 +138,7 @@ h1 em {
   letter-spacing: -.038em;
 }
 .intro > p {
-  margin-top: 28px;
+  margin-top: 24px;
   max-width: 445px;
   font-size: clamp(17px, 1.42vw, 20px);
   color: var(--hero-text);
@@ -166,30 +146,26 @@ h1 em {
   letter-spacing: -.018em;
   text-wrap: pretty;
 }
-.hero-actions { gap: 26px; flex-wrap: wrap; margin-top: 32px }
+.hero-actions { gap: 24px; flex-wrap: wrap; margin-top: 32px }
 .button {
-  gap: 10px;
   width: fit-content;
   min-height: 52px;
-  padding: 14px 21px;
+  padding: 14px 20px;
   border-radius: 14px;
   background: var(--ink);
   color: var(--paper);
-  box-shadow: 0 4px 10px #0e27401a, inset 0 1px 0 #ffffff35;
   font-size: .98rem;
   font-weight: 600;
   letter-spacing: -.014em;
 }
 .button:hover { background: var(--link) }
-.watch { gap: 8px; min-height: 44px }
-.watch svg { width: 24px; height: 24px; stroke-width: 1.5 }
+.watch { min-height: 44px }
 .intro .requirements {
-  margin-top: 17px;
+  margin-top: 16px;
   font-size: .81rem;
   line-height: 1.5;
   letter-spacing: 0;
 }
-.requirements span { margin-inline: 5px }
 .preview {
   display: flex;
   align-items: center;
@@ -208,20 +184,19 @@ h1 em {
 .panel img {
   width: 100%;
   border-radius: 5.2% / 3.4%;
-  box-shadow: 0 24px 48px -12px #0a233d42, 0 3px 8px #0a233d14, 0 0 0 1px #18354c1c;
+  box-shadow: 0 0 0 1px #18354c30;
 }
 .mode-picker {
   display: flex;
   gap: 2px;
-  margin-top: 22px;
-  padding: 5px;
+  margin-top: 24px;
+  padding: 4px;
   border-radius: 16px;
   border: 1px solid #ffffff3b;
   background: #102739d9;
-  box-shadow: 0 5px 15px #0d203a17;
 }
 .mode-picker button {
-  padding: 11px 13px;
+  padding: 12px;
   min-height: 44px;
   font-size: .81rem;
   font-weight: 550;
@@ -232,32 +207,23 @@ h1 em {
 .mode-picker [aria-pressed="true"] { color: #172f43; background: #fff }
 .mode-picker button:focus-visible { outline-offset: -3px }
 .mode-picker [aria-pressed="true"]:focus-visible { outline-color: #14579a }
-#mode-description { color: white; margin-top: 11px; font-size: .84rem; text-shadow: 0 1px 5px #0b2338 }
+#mode-description { color: white; margin-top: 12px; font-size: .84rem; text-wrap: balance }
 
 /* Session walkthrough and local film */
 .walkthrough, .agent-layout, .questions-layout {
   display: grid;
   grid-template-columns: .87fr 1.13fr;
-  gap: clamp(52px, 7vw, 110px);
+  gap: clamp(48px, 7vw, 112px);
   align-items: center;
 }
-.steps { margin-top: 36px; padding: 0; list-style: none; counter-reset: step }
+.steps { margin-top: 32px; padding-left: 1.5em }
 .steps li {
-  position: relative;
-  counter-increment: step;
-  padding-left: 44px;
+  padding-left: 12px;
   font-size: 1rem;
   letter-spacing: -.012em;
 }
-.steps li + li { margin-top: 22px }
-.steps li::before {
-  content: counter(step, decimal-leading-zero);
-  position: absolute;
-  left: 0;
-  top: .18em;
-  font: 550 .84rem/1.6 ui-monospace, Menlo, monospace;
-  color: var(--link);
-}
+.steps li + li { margin-top: 24px }
+.steps li::marker { font-weight: 600; color: var(--link) }
 #film { min-width: 0 }
 .walkthrough:has(.transcript[open]), .agent-layout:has(.setup[open]) { align-items: start }
 video {
@@ -265,7 +231,6 @@ video {
   aspect-ratio: 16 / 9;
   border-radius: 20px;
   background: var(--lake);
-  box-shadow: 0 16px 36px -22px #102e4966;
 }
 details { line-height: 1.55 }
 summary {
@@ -278,7 +243,7 @@ summary {
   min-height: 44px;
 }
 summary::-webkit-details-marker { display: none }
-details[open] > summary { margin-bottom: 10px }
+details[open] > summary { margin-bottom: 12px }
 summary::after {
   content: "";
   flex: none;
@@ -307,24 +272,15 @@ details li + li { margin-top: 8px }
   background: var(--lake);
   color: var(--ink);
 }
-#agents .eyebrow { color: var(--accent) }
-#agents .eyebrow span { color: var(--mist) }
 .agent-layout h2 + p { font-size: 1.08rem; margin-top: 24px; max-width: 420px }
-.setup { margin-top: 25px; border-block: 1px solid var(--line) }
-.setup summary { padding-block: 17px }
+.setup { margin-top: 24px; border-block: 1px solid var(--line) }
+.setup summary { padding-block: 16px }
 .setup[open] { padding-bottom: 20px }
 .setup ol, .setup p { font-size: .94rem }
-.example {
-  border-block: 1px solid var(--line);
-  padding-block: 24px;
-}
 .example figcaption { font-size: 1.17rem; font-weight: 570; letter-spacing: -.025em }
 .example p { max-width: 450px; font-size: .92rem }
 .timeline {
-  background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 25%);
-  border-right: 1px solid var(--line);
-  padding-block: 18px;
-  margin: 28px 4px 54px;
+  margin: 24px 0 48px;
   position: relative;
 }
 .track {
@@ -334,16 +290,16 @@ details li + li { margin-top: 8px }
   gap: 4px;
   font-size: .9rem;
   font-weight: 570;
-  padding: 15px 16px;
+  padding: 16px;
   background: #bfdff6;
   color: #10283a;
   border-radius: 10px;
 }
 .track strong { color: inherit; font-variant-numeric: tabular-nums }
-.agent { background: var(--accent); margin: 14px 25% 0 }
+.agent { background: var(--accent); margin: 16px 25% 0 }
 .times {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 8px);
   width: 100%;
   display: grid;
   grid-template-columns: repeat(4, 1fr) 0;
@@ -355,21 +311,20 @@ details li + li { margin-top: 8px }
 .times span:last-child { transform: translateX(-100%) }
 
 /* Installation, recovery and support */
-.install-heading { display: flex; align-items: center; gap: 20px; margin-bottom: 48px }
-.install-heading picture { flex: none; margin-left: -8px }
-.install-heading p { margin-top: 10px }
-.install-options { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(40px, 7vw, 115px) }
-.install-options > div { min-width: 0; border-top: 1px solid var(--line); padding-top: 30px }
-.install-options h3 + p { margin-block: 13px 25px; max-width: 440px }
+.install-heading { margin-bottom: 48px }
+.install-heading p { margin-top: 12px }
+.install-options { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(40px, 7vw, 112px) }
+.install-options > div { min-width: 0; border-top: 1px solid var(--line); padding-top: 32px }
+.install-options h3 + p { margin-block: 12px 24px; max-width: 440px }
 .release, .verification, #brew-copy-status, .before-upgrade { font-size: .9rem }
 .release { margin-top: 20px }
-.verification { gap: 18px; margin-top: 5px; flex-wrap: wrap }
+.verification { gap: 16px; margin-top: 4px; flex-wrap: wrap }
 .command {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 8px 8px 8px 18px;
+  padding: 8px 8px 8px 16px;
   background: var(--wash);
   border-radius: 14px;
   border: 1px solid var(--line);
@@ -377,31 +332,29 @@ details li + li { margin-top: 8px }
 code { user-select: all; overflow-wrap: anywhere; font: .86rem/1.6 ui-monospace, Menlo, monospace }
 .command button {
   display: flex;
-  gap: 7px;
   align-items: center;
   padding: 12px;
   border-radius: 9px;
   background: var(--paper);
   font-size: .86rem;
   font-weight: 550;
-  box-shadow: 0 1px 4px #0e253312;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
 }
 .command button:hover { color: var(--link) }
-#brew-copy-status { margin-top: 10px; min-height: 1.6em }
-.before-upgrade { margin-top: 36px; padding-left: 16px; border-left: 3px solid var(--link) }
+#brew-copy-status { margin-top: 12px; min-height: 1.6em }
+.before-upgrade { margin-top: 32px }
 #questions { background: var(--wash) }
 .questions-layout { align-items: start; grid-template-columns: .75fr 1.25fr }
 .support { display: inline-block; margin-top: 24px }
 .faq-list { border-block: 1px solid var(--line) }
 .faq-list details + details { border-top: 1px solid var(--line) }
-.faq-list summary { padding-block: 22px; font-size: 1.08rem; letter-spacing: -.015em }
+.faq-list summary { padding-block: 24px; font-size: 1.08rem; letter-spacing: -.015em }
 .faq-list summary:hover { color: var(--link) }
-.faq-list details[open] { padding-bottom: 25px }
+.faq-list details[open] { padding-bottom: 24px }
 .faq-list p, .faq-list li { font-size: .98rem }
 #cleanup { scroll-margin-top: 80px }
-footer { min-height: 112px; gap: 22px }
+footer { min-height: 112px; gap: 24px }
 footer .brand { font-size: 20px }
-footer p { font-size: .9rem; color: var(--muted) }
 footer nav { margin-left: auto; font-size: .86rem }
 
 @media (prefers-color-scheme: dark) {
@@ -409,114 +362,104 @@ footer nav { margin-left: auto; font-size: .86rem }
     --paper: #101b26;
     --ink: #f2f6fa;
     --text: #bccbd8;
-    --muted: #bac9d6;
     --link: #a6d9fc;
     --wash: #182735;
     --line: #3b5366;
     --focus: #8bd1ff;
     --sky: #101e36;
-    --dawn: #344f68;
     --shore: #0c1e30;
     --hero-ink: #fcf8f2;
     --hero-text: #e2ecf6;
     --hero-accent: #ffcfad;
   }
-  .sun { background: #ffe9c9; box-shadow: 0 0 80px 20px #ffcb923b }
+  .sun { background: #ffe9c9 }
 }
 @media (max-width: 1060px) {
   :root { --gutter: 4.5vw }
   .masthead { gap: 24px }
   .intro > p { max-width: 370px }
   .mode-picker button { padding-inline: 10px }
-  .hero-actions { gap: 18px }
+  .hero-actions { gap: 16px }
+  #mode-description { min-height: 3.2em }
   .walkthrough, .agent-layout, .questions-layout { gap: 48px }
   .walkthrough { grid-template-columns: 1fr 1.1fr }
-  .steps li { padding-left: 36px }
 }
 @media (max-width: 880px) {
-  :root { --gutter: clamp(22px, 6vw, 50px) }
+  :root { --gutter: clamp(24px, 6vw, 48px) }
   .masthead { min-height: 80px; gap: 20px }
-  .masthead nav { gap: 18px }
+  .masthead nav { gap: 16px }
   .masthead .repo { display: none }
   .hero-layout { grid-template-columns: 1fr; gap: 0; padding-block: 120px 0 }
   .intro { padding: 0; text-align: center }
   h1 { font-size: clamp(64px, 11vw, 86px) }
-  .intro > p { max-width: 440px; margin-inline: auto; margin-top: 22px }
-  .hero-actions { justify-content: center; margin-top: 26px }
-  .hero { background: linear-gradient(174deg, var(--sky), var(--dawn) 48%) }
+  .intro > p { max-width: 440px; margin-inline: auto; margin-top: 24px }
+  .hero-actions { justify-content: center; margin-top: 24px }
   .horizon {
     position: relative;
     width: calc(100% + 2 * var(--gutter));
     height: clamp(190px, 52vw, 330px);
-    margin: max(-6vw, -50px) calc(-1 * var(--gutter)) 0;
+    margin: max(-6vw, -48px) calc(-1 * var(--gutter)) 0;
   }
   .preview {
     margin: -1px calc(-1 * var(--gutter)) 0;
-    padding: 0 var(--gutter) 30px;
+    padding: 0 var(--gutter) 32px;
     background: var(--shore);
   }
   .sun { width: clamp(52px, 15vw, 90px) }
   .panel { width: 322px }
+  #mode-description { min-height: 0 }
   .walkthrough, .agent-layout, .questions-layout { grid-template-columns: 1fr }
   .walkthrough, .agent-layout { max-width: 660px }
   .agent-layout h2 + p { max-width: 550px }
-  .steps { margin-top: 26px }
-  .install-options { grid-template-columns: 1fr; gap: 36px }
+  .steps { margin-top: 24px }
+  .install-options { grid-template-columns: 1fr; gap: 32px }
   .install-options h3 + p { max-width: 570px }
-  .install-heading { margin-bottom: 34px }
-  footer p { display: none }
+  .install-heading { margin-bottom: 32px }
 }
 @media (max-width: 610px) {
   .masthead { gap: 0; min-height: 0; padding-top: 14px; flex-wrap: wrap; justify-content: space-between }
   .masthead .brand { font-size: 20px }
   .masthead nav { order: 1; width: 100%; justify-content: space-between; margin-top: 4px }
   .masthead nav a, .nav-install { font-size: .84rem }
-  .masthead .nav-install { padding: 10px 15px; border-radius: 10px }
-  .hero-layout { padding-top: 135px }
+  .masthead .nav-install { padding: 10px 16px; border-radius: 10px }
+  .hero-layout { padding-top: 136px }
   h1 { font-size: clamp(46px, 13.5vw, 76px) }
-  .intro > p { font-size: 1.02rem; max-width: 370px; line-height: 1.5; margin-top: 19px }
-  .hero-actions { gap: 18px }
+  .intro > p { font-size: 1.02rem; max-width: 370px; line-height: 1.5; margin-top: 20px; text-wrap: balance }
+  .hero-actions { gap: 16px }
   .hero-actions .button { font-size: .9rem; padding-inline: 16px; min-height: 48px }
-  .watch { font-size: .83rem; gap: 6px }
-  .watch svg { width: 21px; height: 21px }
-  .intro .requirements { margin-top: 13px; font-size: .76rem }
-  .requirements span { margin-inline: 2px }
+  .watch { font-size: .83rem }
+  .intro .requirements { margin-top: 12px; font-size: .76rem }
   .panel { width: min(310px, 100%) }
   .mode-picker { width: 100%; max-width: 390px; padding: 4px; border-radius: 14px; margin-top: 14px }
-  .mode-picker button { flex: 1 1 auto; padding: 11px 6px; font-size: .75rem; min-height: 44px; line-height: 1.2 }
-  #mode-description { min-height: 3em; font-size: .82rem; margin-top: 9px }
-  .section { padding-block: 65px }
+  .mode-picker button { flex: 1 1 auto; padding: 12px 6px; font-size: .75rem; min-height: 44px; line-height: 1.2 }
+  #mode-description { min-height: 3.2em; font-size: .82rem; margin-top: 8px }
+  .section { padding-block: 64px }
   h2 { font-size: clamp(34px, 9.5vw, 44px) }
-  .eyebrow { margin-bottom: 15px }
   .walkthrough, .agent-layout, .questions-layout { gap: 32px }
   .steps li, .faq-list p, .faq-list li, .agent-layout h2 + p { font-size: .97rem }
-  .steps li { padding-left: 32px }
   video { border-radius: 13px }
-  .example { padding-block: 21px }
   .example figcaption { font-size: 1.06rem }
-  .track { font-size: .8rem; padding: 13px 10px }
+  .track { font-size: .8rem; padding: 12px 10px }
   .times { font-size: .72rem }
-  .install-heading { gap: 14px; align-items: start }
-  .install-heading img { width: 64px }
   .install-heading p { font-size: .95rem }
   .command { flex-direction: column; align-items: stretch; padding: 16px; gap: 12px }
   .command button { justify-content: center }
-  .faq-list summary { font-size: 1rem; padding-block: 19px }
-  .support { margin-top: 15px }
-  footer { flex-wrap: wrap; gap: 10px; padding-block: 24px }
-  footer nav { width: 100%; justify-content: space-between; gap: 5px }
+  .faq-list summary { font-size: 1rem; padding-block: 20px }
+  .support { margin-top: 16px }
+  footer { flex-wrap: wrap; gap: 12px; padding-block: 24px }
+  footer nav { width: 100%; justify-content: space-between; gap: 4px }
 }
 @media (max-width: 380px) {
-  .hero-actions { flex-direction: column; gap: 5px }
+  .hero-actions { flex-direction: column; gap: 4px }
   .hero-actions .button { width: 100%; justify-content: center }
   .intro .requirements { font-size: .73rem }
   .mode-picker button { padding-inline: 4px; font-size: .72rem }
-  .track { font-size: .74rem; padding-inline: 7px }
+  .track { font-size: .74rem; padding-inline: 8px }
 }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth }
-  summary::after { transition: transform .18s ease-out }
-  .button, .nav-install, .mode-picker button { transition: background-color .16s ease, color .16s ease }
+  summary::after { transition: transform .15s ease-out }
+  .button, .nav-install, .mode-picker button { transition: background-color .15s ease-out, color .15s ease-out }
 }
 @media (prefers-contrast: more) {
   :root { --text: var(--ink); --hero-text: var(--hero-ink); --line: currentColor }
