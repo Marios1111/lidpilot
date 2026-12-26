@@ -226,6 +226,28 @@ struct DeveloperToolsTests {
         try CLIFileOperations.install(executable: URL(fileURLWithPath: "/bin/echo"), directory: directory, remove: true)
     }
 
+    @Test func failedExportCleansOnlyThePartialFileItCreated() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("lidpilot-failed-export-\(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("report.json")
+        let other = Data("another writer".utf8)
+        for replaced in [false, true] {
+            #expect(throws: ControlError.unsafePath) {
+                try CLIFileOperations.withNewFile(at: url.path) { fd in
+                    try FileHandle(fileDescriptor: fd, closeOnDealloc: false).write(contentsOf: Data("partial".utf8))
+                    if replaced { try other.write(to: url, options: .atomic) }
+                    throw ControlError.unsafePath
+                }
+            }
+            if replaced {
+                #expect(try Data(contentsOf: url) == other)
+            } else {
+                #expect(!FileManager.default.fileExists(atPath: url.path))
+            }
+        }
+    }
+
     @Test func socketRoundTripIsBoundedAndRejectsUnsafeEndpointDirectory() async throws {
         let directory = "/private/tmp/lp-socket-\(UUID().uuidString)"
         let path = directory + "/control.sock"

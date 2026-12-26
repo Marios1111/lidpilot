@@ -66,10 +66,25 @@ public enum CLIFileOperations {
     }
 
     public static func export(_ data: Data, to url: URL) throws {
-        let fd = open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        try withNewFile(at: url.path) { try write(data, fd: $0) }
+    }
+
+    static func withNewFile(at path: String, in directory: Int32 = AT_FDCWD, _ body: (Int32) throws -> Void) throws {
+        let fd = openat(directory, path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw ControlError.conflictError }
         defer { close(fd) }
-        try write(data, fd: fd)
+        do {
+            try body(fd)
+        } catch {
+            if sameFile(fd, at: path, in: directory) { unlinkat(directory, path, 0) }
+            throw error
+        }
+    }
+
+    private static func sameFile(_ fd: Int32, at path: String, in directory: Int32) -> Bool {
+        var opened = stat(), current = stat()
+        return fstat(fd, &opened) == 0 && fstatat(directory, path, &current, AT_SYMLINK_NOFOLLOW) == 0 &&
+            opened.st_dev == current.st_dev && opened.st_ino == current.st_ino
     }
 
     public static func install(executable: URL, directory: URL, remove: Bool = false) throws {
