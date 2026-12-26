@@ -37,6 +37,20 @@ public enum CommandSupervisor {
         let foreground = tcgetpgrp(STDIN_FILENO)
         let ownsTerminal = isatty(STDIN_FILENO) == 1 && foreground == getpgrp()
         if ownsTerminal { _ = tcsetpgrp(STDIN_FILENO, child) }
+
+        // Subscribe while the child is still suspended. SIGCHLD also reports
+        // terminal stops. NOTE_EXIT wakes us independently on a fast exit.
+        // These are wakeups only. waitpid determines the actual child status.
+        let queue = kqueue()
+        defer { if queue >= 0 { close(queue) } }
+        var changes = [
+            kevent(ident: UInt(SIGCHLD), filter: Int16(EVFILT_SIGNAL), flags: UInt16(EV_ADD),
+                   fflags: 0, data: 0, udata: nil),
+            kevent(ident: UInt(child), filter: Int16(EVFILT_PROC), flags: UInt16(EV_ADD | EV_ONESHOT),
+                   fflags: UInt32(NOTE_EXIT), data: 0, udata: nil)
+        ]
+        let changeCount = Int32(changes.count)
+        var observing = queue >= 0 && kevent(queue, &changes, changeCount, nil, 0, nil) == 0
         kill(-child, SIGCONT)
         defer {
             if ownsTerminal { _ = tcsetpgrp(STDIN_FILENO, foreground) }
@@ -44,7 +58,8 @@ public enum CommandSupervisor {
             for value in [SIGINT, SIGTERM, SIGHUP, SIGQUIT, SIGTTOU] { signal(value, SIG_DFL) }
         }
         var exitStatus: Int32?
-        var lastHeartbeat = ProcessInfo.processInfo.systemUptime
+        let interval: TimeInterval = 10
+        var nextHeartbeat = ProcessInfo.processInfo.systemUptime + interval
         while true {
             if exitStatus == nil {
                 var status: Int32 = 0
@@ -60,13 +75,27 @@ public enum CommandSupervisor {
                     } else {
                         exitStatus = status & 0x7f == 0 ? (status >> 8) & 0xff : 128 + (status & 0x7f)
                     }
-                } else if waited < 0, errno != EINTR { throw ControlError.unavailable }
+                } else if waited < 0 {
+                    if errno == EINTR { continue }
+                    throw ControlError.unavailable
+                }
             }
             if let exitStatus, kill(-child, 0) != 0, errno == ESRCH { return exitStatus }
-            if ProcessInfo.processInfo.systemUptime - lastHeartbeat >= 10 {
-                heartbeat(); lastHeartbeat = ProcessInfo.processInfo.systemUptime
+            if ProcessInfo.processInfo.systemUptime >= nextHeartbeat {
+                heartbeat()
+                nextHeartbeat = ProcessInfo.processInfo.systemUptime + interval
             }
-            usleep(100_000)
+            if observing && exitStatus == nil {
+                let ns = Int(max(0, nextHeartbeat - ProcessInfo.processInfo.systemUptime) * 1_000_000_000)
+                var timeout = timespec(tv_sec: ns / 1_000_000_000, tv_nsec: ns % 1_000_000_000)
+                var event = kevent()
+                let count = kevent(queue, nil, 0, &event, 1, &timeout)
+                if count < 0 && errno != EINTR || event.flags & UInt16(EV_ERROR) != 0 { observing = false }
+            } else {
+                // Descendants that outlive the group leader may no longer be
+                // our children. Keep checking the group until it really exits.
+                usleep(100_000)
+            }
         }
     }
 }

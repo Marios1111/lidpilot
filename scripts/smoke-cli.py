@@ -48,12 +48,13 @@ def hook(event, turn="turn", **fields):
     assert result.stdout.strip() == "{}"
 
 
-def tty_command(command, input_bytes, expected):
+def tty_command(command, input_bytes, expected, *, expect_pause=False):
     child, terminal = pty.fork()
     if child == 0:
         os.execve(str(cli), [str(cli), "--preview", "run", "--mode", "display", "--", "/bin/sh", "-c", command], environment)
     output = b""
     reaped = False
+    paused = False
     try:
         end = time.monotonic() + 8
         while b"READY" not in output and time.monotonic() < end:
@@ -62,9 +63,15 @@ def tty_command(command, input_bytes, expected):
         assert b"READY" in output, output
         os.write(terminal, input_bytes)
         while time.monotonic() < end:
-            pid, result = os.waitpid(child, os.WNOHANG)
+            pid, result = os.waitpid(child, os.WNOHANG | os.WUNTRACED)
             if pid:
+                if os.WIFSTOPPED(result):
+                    os.kill(child, signal.SIGCONT)
+                    assert expect_pause and not paused, "Unexpected CLI suspension"
+                    paused = True
+                    continue
                 reaped = True
+                assert paused == expect_pause, "Command suspension did not reach its wrapper"
                 assert os.waitstatus_to_exitcode(result) == expected, (result, output)
                 return
             if select.select([terminal], [], [], 0.1)[0]:
@@ -138,6 +145,8 @@ with tempfile.TemporaryDirectory(prefix="lidpilot-cli-smoke-", dir="/private/tmp
             assert status()["phase"] == "off" and not status()["integrationsArmed"]
             tty_command('printf "READY\\n"; read answer; test "$answer" = hello; exit 7', b"hello\n", 7)
             tty_command('printf "READY\\n"; exec /bin/sleep 30', b"\x03", 130)
+            tty_command('printf "READY\\n"; kill -STOP $$; exit 31', b"", 31, expect_pause=True)
+            invoke("run", "--mode", "display", "--", "/bin/sh", "-c", "kill -TERM $$", expected=143)
             assert status()["phase"] == "off"
             invoke("install", "--directory", directory)
             invoke("install", "--directory", directory, expected=73)
@@ -163,7 +172,7 @@ with tempfile.TemporaryDirectory(prefix="lidpilot-cli-smoke-", dir="/private/tmp
                 assert status()["phase"] == "active"
                 invoke("stop")
                 print("PASS: 65 seconds of continuous hooks do not starve the helper heartbeat.")
-            print("PASS: real CLI/app IPC, overlapping requests, hooks/continuation/subtasks, privacy, Off, exit status, TTY input/Ctrl-C, reversible install/config.")
+            print("PASS: real CLI/app IPC, overlapping requests, hooks/continuation/subtasks, privacy, Off, exit status, TTY input/Ctrl-C/pause/resume, reversible install/config.")
         finally:
             try:
                 if process.poll() is None:
