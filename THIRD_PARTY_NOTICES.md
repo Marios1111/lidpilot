@@ -2,13 +2,13 @@
 
 LidPilot is MIT licensed. The following project is part of the V1 build.
 
-## Sparkle 2.10.0
+## Sparkle 2.11.1
 
-LidPilot uses Sparkle 2.10.0 through Swift Package Manager for the app target.
+LidPilot uses Sparkle 2.11.1 through Swift Package Manager for the app target.
 Sparkle is distributed under the MIT License. The authoritative license and
 notice are maintained by the upstream project:
 
-<https://github.com/sparkle-project/Sparkle/blob/2.10.0/LICENSE>
+<https://github.com/sparkle-project/Sparkle/blob/2.11.1/LICENSE>
 
 The pinned package is used for signed update archives, appcast validation and
 the standard update UI. Its signing keys are release credentials and do not
@@ -16,7 +16,7 @@ belong in this repository.
 
 ## Sparkle license and bundled notices
 
-The following is reproduced from the pinned 2.10.0 artifact.
+The following is reproduced from the pinned 2.11.1 artifact.
 
 ```text
 Copyright (c) 2006-2013 Andy Matuschak.

@@ -36,6 +36,8 @@
 	<false/>
 	<key>SUAllowsAutomaticUpdates</key>
 	<false/>
+	<key>SUAllowsPackageUpdates</key>
+	<false/>
 	<key>SUEnableSystemProfiling</key>
 	<false/>
 	<key>SUVerifyUpdateBeforeExtraction</key>

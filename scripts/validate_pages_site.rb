@@ -13,6 +13,8 @@ require "pathname"
 require "rexml/document"
 require "tmpdir"
 require "uri"
+# System Ruby can strip joiners from absolute require paths on macOS.
+Dir.chdir(File.dirname($PROGRAM_NAME)) { require "./sparkle_feed" }
 
 class ValidationError < StandardError; end
 
@@ -21,7 +23,7 @@ DEFAULTS_PATH = ROOT.join("Config", "ReleaseDefaults.json")
 DEFAULT_BRANDED_RC_FEED = "https://lidpilot.app/rc/appcast.xml"
 LEGACY_RC_FEED = "https://marios1111.github.io/lidpilot/rc/appcast.xml"
 STABLE_FEED = "https://lidpilot.app/updates/appcast.xml"
-SPARKLE_NAMESPACE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
+SPARKLE_NAMESPACE = SparkleFeed::NAMESPACE
 MAX_PUBLIC_ASSET_BYTES = 256 * 1024 * 1024
 MAX_PUBLIC_TOTAL_BYTES = 512 * 1024 * 1024
 MAX_PUBLIC_RESPONSE_BYTES = 1024 * 1024
@@ -33,6 +35,8 @@ PUBLIC_ASSET_HOSTS = %w[github.com release-assets.githubusercontent.com objects.
 LEGACY_RC_LABEL = "1.0.0-rc.4"
 LEGACY_RC_APPCAST_SHA256 = "6722017a74a3aaae46d7ab4452cc4bce98deefbcef54d2084057b37ae464423e"
 LEGACY_RC_NOTES_SHA256 = "cb86894e9fc3769c43adc59b67f76c9ae6e9665526650456c91098ef5f568436"
+# The last stable feed before Sparkle 2.11 lacks a channel bundle ID.
+LEGACY_STABLE_APPCAST_SHA256 = "c36351614b4a8ee491e06bbf194ac23fdf19bfa3941face3f219612a3e5c5b8b"
 SPKI_ED25519_PREFIX = ["302a300506032b6570032100"].pack("H*")
 SIGNATURE_BLOCK = /<!--\s*sparkle-signatures:\s*edSignature:\s*([A-Za-z0-9+\/=]+)\s*length:\s*(\d+)\s*-->/n
 POST_SIGNATURE_WARNING = <<~COMMENT.strip
@@ -271,6 +275,9 @@ def validate_stable_site(site_root, defaults)
   document = REXML::Document.new(appcast_bytes.dup.force_encoding(Encoding::UTF_8))
   fail_validation("stable appcast root must be unqualified rss") unless document.root&.name == "rss" && document.root.namespace.to_s.empty?
   channel = one_direct_element(document.root, "channel", "", "RSS channel")
+  unless Digest::SHA256.hexdigest(appcast_bytes) == LEGACY_STABLE_APPCAST_SHA256 || SparkleFeed.lidpilot_channel?(channel)
+    fail_validation("stable appcast must contain the LidPilot bundle identifier")
+  end
   item = one_direct_element(channel, "item", "", "RSS update item")
   link = one_direct_element(item, "link", "", "RSS update link")
   fail_validation("stable appcast link must use the canonical stable feed URL") unless link.texts.map(&:value).join.strip == STABLE_FEED
@@ -515,6 +522,9 @@ def validate_pages_site(site_root, defaults, publication: :rc, verify_public_ass
   fail_validation("RC release-notes URL must match the exact origin and path of its feed") unless notes_url == expected_notes
   if feed_kind == :legacy
     fail_validation("only the byte-identical signed RC4 feed may retain the legacy GitHub Pages URL") unless release_label == LEGACY_RC_LABEL && Digest::SHA256.hexdigest(raw) == LEGACY_RC_APPCAST_SHA256
+  else
+    channel = one_direct_element(document.root, "channel", "", "RSS channel")
+    fail_validation("RC appcast must contain the LidPilot bundle identifier") unless SparkleFeed.lidpilot_channel?(channel)
   end
 
   notes_filename = "LidPilot-#{release_label}.md"
@@ -661,6 +671,7 @@ def self_test(defaults)
     fixture_archive_signature = sign_fixture.call(fixture_archive, "stable-archive")
     base_feed = <<~XML
       <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel>
+        <sparkle:bundleIdentifier>com.lidpilot.app</sparkle:bundleIdentifier>
         <item><link>#{STABLE_FEED}</link>
           <sparkle:version>#{fixture_build}</sparkle:version>
           <sparkle:shortVersionString>#{fixture_version}</sparkle:shortVersionString>
@@ -709,6 +720,10 @@ def self_test(defaults)
       fixture_manifest.fetch("files").find { |entry| entry.fetch("name") == "appcast" }["sha256"] = Digest::SHA256.hexdigest(bytes)
       File.write(fixture_manifest_path, JSON.pretty_generate(fixture_manifest) + "\n")
       bytes
+    end
+    write_signed_fixture_feed.call(base_feed.sub("com.lidpilot.app", "com.other.app"), "stable-appcast-wrong-app")
+    expect_failure("signed feed for a different product", expected: "bundle identifier") do
+      validate_stable_site(Pathname(fixture_root), fixture_defaults)
     end
     fixture_item = base_feed[/<item>.*?<\/item>/m]
     fail_validation("self-test could not locate the stable fixture item") unless fixture_item
@@ -782,6 +797,7 @@ def self_test(defaults)
     fixture_rc_download_url = "https://github.com/#{defaults.fetch("repository")}/releases/download/v#{fixture_rc_label}/LidPilot-#{fixture_rc_label}.zip"
     fixture_rc_base_feed = <<~XML
       <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel>
+        <sparkle:bundleIdentifier>com.lidpilot.app</sparkle:bundleIdentifier>
         <item><link>#{DEFAULT_BRANDED_RC_FEED}</link>
           <sparkle:version>43</sparkle:version>
           <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>

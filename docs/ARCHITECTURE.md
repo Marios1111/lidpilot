@@ -248,9 +248,13 @@ after the user acknowledges the ambiguity.
 
 ## Update boundary
 
-The generated Xcode project pins Sparkle 2.10.0 and the app configuration
+The generated Xcode project pins Sparkle 2.11.1 and the app configuration
 requires signed feeds, pre-extraction verification, daily checks, and manual
-installation. Developer builds leave `SUFeedURL` and `SUPublicEDKey` empty.
+installation. The app rejects installer packages. Release preparation and
+Pages validation require the channel to name only `com.lidpilot.app`. The two
+published feeds that predate this field remain valid by signed byte hash.
+The app must continue to accept those feeds during migration. Developer
+builds leave `SUFeedURL` and `SUPublicEDKey` empty.
 
 `UpdateOwnership` selects one of in-app, Homebrew or manual ownership. Receipt
 and install-path evidence is only an overridable hint. Non-Sparkle ownership

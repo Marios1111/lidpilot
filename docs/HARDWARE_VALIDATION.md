@@ -229,7 +229,7 @@ repository. Verify the full sequence:
    notarization, then staple the app. Create, sign, notarize, and staple the
    final DMG. Create the separate Sparkle archive from the stapled app;
    archives receive Ed25519 signatures, not staple tickets.
-3. Validate Sparkle 2.10.0 signed archive, feed, and release-note metadata,
+3. Validate Sparkle 2.11.1 signed archive, feed, and release-note metadata,
    including immutable version-specific download bytes and failure-expiration
    behavior.
 4. Discover an update while Off. While any session is active, confirm that

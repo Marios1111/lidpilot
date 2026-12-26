@@ -7,6 +7,7 @@
 # kept explicit below.
 
 require "fileutils"
+require "json"
 require "pathname"
 require "xcodeproj"
 
@@ -46,7 +47,8 @@ IDENTITIES = {
 }.freeze
 DAEMON_TEMPLATE_PATHS = IDENTITIES.values.map { |identity| identity.fetch("daemon_template") }.uniq.freeze
 SPARKLE_URL = "https://github.com/sparkle-project/Sparkle"
-SPARKLE_VERSION = "2.10.0"
+SPARKLE_VERSION = "2.11.1"
+SPARKLE_REVISION = "7653e0fd5fedeac1951de8059ca891396f8b808c"
 
 def relative_files(relative_dir, extension)
   directory = ROOT.join(relative_dir)
@@ -423,6 +425,13 @@ end
 
 def check
   raise "project is missing: #{PROJECT_PATH}" unless PROJECT_PATH.directory?
+  lock = PROJECT_PATH.join("project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
+  raise "SwiftPM lockfile is missing or linked" unless lock.file? && !lock.symlink?
+  pins = JSON.parse(lock.read).fetch("pins").select { |pin| pin["identity"] == "sparkle" }
+  unless pins.length == 1 && pins.first["kind"] == "remoteSourceControl" && pins.first["location"] == SPARKLE_URL &&
+         pins.first["state"] == { "version" => SPARKLE_VERSION, "revision" => SPARKLE_REVISION }
+    raise "Package.resolved must pin Sparkle #{SPARKLE_VERSION} from the reviewed source and revision"
+  end
   pbx_path = PROJECT_PATH.join("project.pbxproj")
   raise "project file is missing: #{pbx_path}" unless pbx_path.file?
   pbx = File.read(pbx_path)

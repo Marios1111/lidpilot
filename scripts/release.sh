@@ -216,11 +216,6 @@ preflight() {
   if ! plutil -lint "$ROOT_DIR/Config/App-Info.plist" "$ROOT_DIR/Config/Helper-Info.plist" "$ROOT_DIR/Config/LaunchDaemons/com.lidpilot.app.helper.plist" >/dev/null 2>&1; then
     release_error "release plist validation failed"
   fi
-  if ! check_regular_file "$ROOT_DIR/LidPilot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"; then
-    release_error "the Xcode SwiftPM Package.resolved lock is missing"
-  elif ! grep -Eq '"version"[[:space:]]*:[[:space:]]*"2\.10\.0"' "$ROOT_DIR/LidPilot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"; then
-    release_error "Package.resolved does not pin Sparkle 2.10.0"
-  fi
   check_release_notes_heading
 
   check_env LIDPILOT_GITHUB_REPOSITORY
@@ -236,8 +231,8 @@ preflight() {
   check_env LIDPILOT_NOTARY_PROFILE
   check_env SPARKLE_TOOLS_DIR
   if [[ -n "${SPARKLE_TOOLS_DIR:-}" ]]; then
-    check_executable_file "$SPARKLE_TOOLS_DIR/sign_update" || release_error "Sparkle 2.10.0 sign_update is missing or not executable: set SPARKLE_TOOLS_DIR to its bin directory"
-    check_executable_file "$SPARKLE_TOOLS_DIR/generate_appcast" || release_error "Sparkle 2.10.0 generate_appcast is missing or not executable: set SPARKLE_TOOLS_DIR to its bin directory"
+    check_executable_file "$SPARKLE_TOOLS_DIR/sign_update" || release_error "Sparkle 2.11.1 sign_update is missing or not executable: set SPARKLE_TOOLS_DIR to its bin directory"
+    check_executable_file "$SPARKLE_TOOLS_DIR/generate_appcast" || release_error "Sparkle 2.11.1 generate_appcast is missing or not executable: set SPARKLE_TOOLS_DIR to its bin directory"
   fi
   if [[ -n "${SPARKLE_KEYCHAIN_ACCOUNT:-}" && -n "${SPARKLE_PRIVATE_KEY_FILE:-}" ]]; then
     release_error "choose SPARKLE_KEYCHAIN_ACCOUNT or SPARKLE_PRIVATE_KEY_FILE, not both"
@@ -353,6 +348,7 @@ run_archive() {
     -clonedSourcePackagesDirPath "$SOURCE_PACKAGES" \
     -packageCachePath "$PACKAGE_CACHE" \
     -disablePackageRepositoryCache \
+    -onlyUsePackageVersionsFromResolvedFile \
     ARCHS=arm64 \
     ONLY_ACTIVE_ARCH=NO \
     DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \

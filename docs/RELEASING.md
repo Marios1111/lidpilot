@@ -17,7 +17,7 @@ by preflight:
 | `DEVELOPMENT_TEAM` | The Apple Developer Team ID used for the app and helper. |
 | `LIDPILOT_DEVELOPER_IDENTITY` | Developer ID Application signing identity. |
 | `LIDPILOT_NOTARY_PROFILE` | `notarytool` keychain profile. |
-| `SPARKLE_TOOLS_DIR` | The reviewed Sparkle 2.10.0 `bin` directory. |
+| `SPARKLE_TOOLS_DIR` | The reviewed Sparkle 2.11.1 `bin` directory. |
 | `SPARKLE_KEYCHAIN_ACCOUNT` | Preferred: existing Sparkle Ed25519 account; signing stays in Keychain. |
 | `SPARKLE_PRIVATE_KEY_FILE` | Alternative protected key file, mutually exclusive with the Keychain account. |
 | `LIDPILOT_SPARKLE_PUBLIC_KEY` | Optional override for the public key in `Config/ReleaseDefaults.json`. |
@@ -101,12 +101,23 @@ needed. A release stage refuses to overwrite an existing archive, export,
 DMG, appcast, or update archive.
 
 The DMG is created only from the stapled app. The final immutable Sparkle
-archive is signed with the reviewed 2.10.0 `sign_update`/`generate_appcast`
+archive is signed with the reviewed 2.11.1 `sign_update`/`generate_appcast`
 tools, and the script verifies the archive, appcast and release-note signatures
 with `sign_update` before writing the manifest. Feed and release-note signing
 is enabled by `SURequireSignedFeed`; any change to an archive, appcast or note
 requires the matching signature and a new manifest hash. The script refuses to
 fabricate signatures when tools or keys are missing.
+
+Use the full ZIP update path. The app disables package updates. Sparkle 2.11.1
+adds `sparkle:bundleIdentifier` to signed channels. Both validators require a
+single value of `com.lidpilot.app` on new feeds. The Pages validator accepts
+the exact signed 2.0.4 and RC4 feeds without that field to preserve the
+current publication. Keep the app's `SURequireFeedBundleIdentifier` unset
+until the matching feed for each supported channel is live, fetched back
+and tested with the upgrade and rollback builds. A client enforcing that
+key will reject an older feed even if the signature is valid.
+See the [Sparkle migration guidance](https://sparkle-project.org/documentation/upgrading/)
+and [feed settings](https://sparkle-project.org/documentation/customization/).
 
 ## Publication order (explicit operator action)
 

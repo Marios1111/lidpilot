@@ -11,6 +11,8 @@ require "open3"
 require "rexml/document"
 require "tmpdir"
 require "uri"
+# System Ruby can strip joiners from absolute require paths on macOS.
+Dir.chdir(File.dirname($PROGRAM_NAME)) { require "./sparkle_feed" }
 
 class ValidationError < StandardError; end
 
@@ -173,8 +175,13 @@ def validate_appcast(path, version, build, feed_url, download_url, archive_size,
   fail_validation("appcast contains a placeholder") if contents.match?(PLACEHOLDER)
   document = REXML::Document.new(contents)
   fail_validation("appcast root must be rss") unless document.root && document.root.name == "rss"
-  item = REXML::XPath.first(document, "//item")
-  fail_validation("appcast has no update item") unless item
+  channels = document.root.elements.to_a.select { |node| node.name == "channel" }
+  unless channels.length == 1 && channels.first.namespace.to_s.empty? && SparkleFeed.lidpilot_channel?(channels.first)
+    fail_validation("appcast must identify the LidPilot bundle in one signed channel")
+  end
+  items = channels.first.elements.to_a.select { |node| node.name == "item" }
+  fail_validation("appcast must have exactly one update item") unless items.length == 1 && items.first.namespace.to_s.empty?
+  item = items.first
   version_node = REXML::XPath.first(item, "sparkle:version") || REXML::XPath.first(item, "*[local-name()='version']")
   short_node = REXML::XPath.first(item, "sparkle:shortVersionString") || REXML::XPath.first(item, "*[local-name()='shortVersionString']")
   fail_validation("appcast version is missing") unless version_node && version_node.text.to_s.strip == build.to_s
@@ -210,6 +217,7 @@ def validate_bundle(bundle, version, build, team, feed_url)
   fail_validation("Sparkle check interval must be one day") unless app_info["SUScheduledCheckInterval"].to_i == 86_400
   fail_validation("Sparkle must not install automatically") unless app_info["SUAutomaticallyUpdate"] == false
   fail_validation("Sparkle automatic updates must be disabled") unless app_info["SUAllowsAutomaticUpdates"] == false
+  fail_validation("Sparkle package updates must be disabled") unless app_info["SUAllowsPackageUpdates"] == false
   fail_validation("Sparkle system profiling must be disabled") unless app_info["SUEnableSystemProfiling"] == false
   fail_validation("Sparkle must verify before extraction") unless app_info["SUVerifyUpdateBeforeExtraction"] == true
   fail_validation("Sparkle must require signed feeds") unless app_info["SURequireSignedFeed"] == true
@@ -266,7 +274,7 @@ def verify_signatures(options)
     signing_arguments = ["--ed-key-file", key_file]
   end
   tool = options.fetch(:sign_tool)
-  require_executable_file(tool, "Sparkle sign_update tool (set SPARKLE_TOOLS_DIR to Sparkle 2.10.0/bin)")
+  require_executable_file(tool, "Sparkle sign_update tool (set SPARKLE_TOOLS_DIR to Sparkle 2.11.1/bin)")
   verifier = File.join(__dir__, "verify_update_signature.swift")
   require_regular_file(verifier, "archive signature verifier")
   [[options.fetch(:archive), enclosure.attributes["sparkle:edSignature"]],
@@ -358,6 +366,7 @@ def write_fixture_appcast(path, options)
   notes_url = URI.join(feed_url, File.basename(options.fetch(:notes))).to_s
   File.write(path, <<~XML)
     <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel>
+      <sparkle:bundleIdentifier>com.lidpilot.app</sparkle:bundleIdentifier>
       <item><link>#{feed_url}</link>
         <sparkle:version>#{options.fetch(:build)}</sparkle:version>
         <sparkle:shortVersionString>#{options.fetch(:version)}</sparkle:shortVersionString>
@@ -381,6 +390,7 @@ def write_fixture_bundle(bundle, options)
     "SUScheduledCheckInterval" => 86_400,
     "SUAutomaticallyUpdate" => false,
     "SUAllowsAutomaticUpdates" => false,
+    "SUAllowsPackageUpdates" => false,
     "SUEnableSystemProfiling" => false,
     "SUVerifyUpdateBeforeExtraction" => true,
     "SURequireSignedFeed" => true,
@@ -478,6 +488,13 @@ def self_test
     expect_equal(accepted_stable.fetch("releaseLabel"), "1.0.0", "validated stable label")
     expect_equal(accepted_stable.fetch("channel"), "stable", "validated stable channel")
     puts "self-test accepted stable metadata"
+    original_feed = File.read(appcast)
+    identifier = "<sparkle:bundleIdentifier>com.lidpilot.app</sparkle:bundleIdentifier>"
+    ["", identifier.sub("com.lidpilot.app", "com.other.app"), identifier * 2, identifier.gsub("sparkle:", "")].each do |replacement|
+      File.write(appcast, original_feed.sub(identifier, replacement))
+      expect_failure("unbound or ambiguous Sparkle feed") { validate(stable_base) }
+    end
+    File.write(appcast, original_feed)
 
     expect_failure("stable metadata using the RC feed") do
       validate(stable_base.merge(feed_url: rc_config.fetch("feedURL")))
@@ -524,6 +541,11 @@ def self_test
     bundle = File.join(dir, "LidPilot.app")
     write_fixture_bundle(bundle, rc_base)
     accepted_rc = validate(rc_base.merge(bundle: bundle))
+    app_info_path = File.join(bundle, "Contents", "Info.plist")
+    app_settings = read_plist(app_info_path, "fixture app settings")
+    write_fixture_plist(app_info_path, app_settings.merge("SUAllowsPackageUpdates" => true))
+    expect_failure("package updates enabled") { validate(rc_base.merge(bundle: bundle)) }
+    write_fixture_plist(app_info_path, app_settings)
     daemon_path = File.join(bundle, "Contents", "Library", "LaunchDaemons", "com.lidpilot.app.helper.plist")
     daemon_fixture = read_plist(daemon_path, "fixture LaunchDaemon")
     write_fixture_plist(daemon_path, daemon_fixture.merge("ProcessType" => "Background"))
