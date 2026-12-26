@@ -8,6 +8,7 @@ require "fileutils"
 require "json"
 require "optparse"
 require "open3"
+require "rbconfig"
 require "rexml/document"
 require "tmpdir"
 require "uri"
@@ -143,21 +144,37 @@ rescue URI::InvalidURIError => e
   fail_validation("release URL is not valid: #{e.message}")
 end
 
-def assert_monotonic_build(current_build, previous_build)
+def assert_monotonic_build(current_build, previous_build, source = "last recorded release")
   current = current_build.to_s
   previous = previous_build.to_s
   fail_validation("current build must be a positive integer") unless current.match?(/\A[1-9][0-9]*\z/)
   fail_validation("previous build must be a positive integer") unless previous.match?(/\A[1-9][0-9]*\z/)
-  fail_validation("build #{current} is not greater than the last recorded release build #{previous}") unless Integer(current, 10) > Integer(previous, 10)
+  fail_validation("build #{current} is not greater than the #{source} build #{previous}") unless Integer(current, 10) > Integer(previous, 10)
 end
 
 def check_monotonic_build_file(current_build, state_file)
-  return unless File.exist?(state_file)
+  begin
+    stat = File.lstat(state_file)
+  rescue Errno::ENOENT
+    return # The private release record is optional on a fresh checkout.
+  end
+  fail_validation("release state must be a regular, non-symlink file") unless stat.file?
 
   state = JSON.parse(File.read(state_file))
+  fail_validation("release state must be a JSON object") unless state.is_a?(Hash)
   assert_monotonic_build(current_build, state.fetch("build"))
-rescue JSON::ParserError, KeyError => e
+rescue JSON::ParserError, KeyError, SystemCallError => e
   fail_validation("release state is invalid: #{e.message}")
+end
+
+def check_monotonic_build(current_build, state_file)
+  # Use the same signed feed, notes and manifest validation as Pages. A
+  # missing or older private record cannot lower the public build floor.
+  validator = File.join(File.dirname($PROGRAM_NAME), "validate_pages_site.rb")
+  published, error, status = Open3.capture3(RbConfig.ruby, validator, "--stable-build")
+  fail_validation("could not verify the signed stable feed: #{error.strip}") unless status.success?
+  assert_monotonic_build(current_build, published.strip, "signed stable")
+  check_monotonic_build_file(current_build, state_file)
 end
 
 def read_plist(path, label)
@@ -653,7 +670,7 @@ begin
   elsif options[:check_monotonic_build]
     fail_validation("missing --build") unless options[:build]
     fail_validation("missing --state-file") unless options[:state_file]
-    check_monotonic_build_file(options[:build], options[:state_file])
+    check_monotonic_build(options[:build], options[:state_file])
     puts "build number is strictly monotonic"
   else
     %i[archive appcast notes feed_url download_url repository version release_label channel build hardware_validation].each do |key|

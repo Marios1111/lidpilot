@@ -168,19 +168,32 @@ check_publication_urls() {
   ' "$repository" "$RELEASE_LABEL" "$RELEASE_CHANNEL" "$pages_url" "$download_url" >/dev/null 2>&1
 }
 
+# Compare the exact second field instead of interpolating version dots into
+# a regular expression. Preflight and packaging must select the same section.
+extract_release_notes() {
+  awk -v version="$VERSION" '
+    /^##[[:space:]]/ {
+      if (found) exit
+      found = ($2 == version || $2 == "[" version "]")
+    }
+    found { print }
+    END { if (!found) exit 1 }
+  ' "$CHANGELOG"
+}
+
 check_release_notes_heading() {
   if ! check_regular_file "$CHANGELOG"; then
     release_error "CHANGELOG.md is missing"
     return
   fi
-  if ! grep -Eq "^##[[:space:]]+(\\[)?${VERSION}(\\])?([[:space:]]|$)" "$CHANGELOG"; then
+  if ! extract_release_notes >/dev/null; then
     release_error "CHANGELOG.md has no release-notes section for ${VERSION}"
   fi
 }
 
 check_monotonic_build() {
-  if ! ruby "$VALIDATOR" --check-monotonic-build --build "$BUILD" --state-file "$STATE_FILE" >/dev/null 2>&1; then
-    release_error "build ${BUILD} is not greater than the last recorded release in ${STATE_FILE}"
+  if ! ruby "$VALIDATOR" --check-monotonic-build --build "$BUILD" --state-file "$STATE_FILE" >/dev/null; then
+    release_error "could not confirm build ${BUILD} exceeds the signed stable feed and local release state"
   fi
 }
 
@@ -205,8 +218,9 @@ preflight() {
     release_error "the source tree is not a Git checkout"
   fi
   local status
-  status="$(git -C "$ROOT_DIR" status --porcelain --untracked-files=all 2>/dev/null || true)"
-  if [[ -n "$status" ]]; then
+  if ! status="$(git -C "$ROOT_DIR" status --porcelain --untracked-files=all)"; then
+    release_error "could not read Git status for the source tree"
+  elif [[ -n "$status" ]]; then
     release_error "the source tree must be clean before a release"
     printf '%s\n' "$status" | sed -n '1,20p' >&2
   fi
@@ -293,19 +307,22 @@ preflight() {
   echo "release preflight passed for LidPilot ${RELEASE_LABEL} (${BUILD}, channel ${RELEASE_CHANNEL})"
 }
 
-ensure_stage_directory() {
-  mkdir -p "$STAGE_ROOT"
+require_new_path() {
+  if [[ -e "$1" || -L "$1" ]]; then
+    echo "refusing to overwrite an existing release path: $1" >&2
+    exit 1
+  fi
 }
 
 require_archive() {
-  if ! check_directory "$ARCHIVE_PATH"; then
+  if ! check_directory "$STAGE_ROOT" || ! check_directory "$ARCHIVE_PATH"; then
     echo "missing archive; run '$0 archive' first: $ARCHIVE_PATH" >&2
     exit 1
   fi
 }
 
 require_exported_app() {
-  if ! check_directory "$APP_PATH"; then
+  if ! check_directory "$STAGE_ROOT" || ! check_directory "$EXPORT_DIR" || ! check_directory "$APP_PATH"; then
     echo "missing exported app; run '$0 export' first: $APP_PATH" >&2
     exit 1
   fi
@@ -332,11 +349,9 @@ EOF
 }
 
 run_archive() {
-  ensure_stage_directory
-  if [[ -e "$ARCHIVE_PATH" ]]; then
-    echo "refusing to overwrite existing archive: $ARCHIVE_PATH" >&2
-    exit 1
-  fi
+  require_new_path "$STAGE_ROOT"
+  mkdir -p "$RELEASE_ROOT"
+  mkdir "$STAGE_ROOT"
   mkdir -p "$DERIVED_DATA" "$SOURCE_PACKAGES" "$PACKAGE_CACHE"
   xcodebuild \
     -project "$PROJECT" \
@@ -364,11 +379,8 @@ run_archive() {
 
 run_export() {
   require_archive
-  ensure_stage_directory
-  if [[ -e "$EXPORT_DIR" ]]; then
-    echo "refusing to overwrite existing export directory: $EXPORT_DIR" >&2
-    exit 1
-  fi
+  require_new_path "$EXPORT_DIR"
+  require_new_path "$EXPORT_OPTIONS"
   write_export_options
   xcodebuild \
     -exportArchive \
@@ -395,11 +407,8 @@ verify_signed_bundle() {
 }
 
 run_notarize_app() {
+  require_new_path "$NOTARY_APP_ARCHIVE"
   verify_signed_bundle
-  if [[ -e "$NOTARY_APP_ARCHIVE" ]]; then
-    echo "refusing to overwrite existing notary archive: $NOTARY_APP_ARCHIVE" >&2
-    exit 1
-  fi
   ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$NOTARY_APP_ARCHIVE"
   xcrun notarytool submit "$NOTARY_APP_ARCHIVE" --keychain-profile "$LIDPILOT_NOTARY_PROFILE" --wait
   xcrun stapler staple "$APP_PATH"
@@ -409,15 +418,13 @@ run_notarize_app() {
 
 run_dmg() {
   require_exported_app
-  if [[ -e "$DMG_PATH" ]]; then
-    echo "refusing to overwrite existing DMG: $DMG_PATH" >&2
-    exit 1
-  fi
-  xcrun stapler validate "$APP_PATH" >/dev/null
   local dmg_root="$STAGE_ROOT/dmg-root"
-  mkdir -p "$dmg_root"
+  require_new_path "$DMG_PATH"
+  require_new_path "$dmg_root"
+  xcrun stapler validate "$APP_PATH" >/dev/null
+  mkdir "$dmg_root"
   ditto "$APP_PATH" "$dmg_root/LidPilot.app"
-  hdiutil create -volname "LidPilot ${RELEASE_LABEL}" -srcfolder "$dmg_root" -ov -format UDZO "$DMG_PATH"
+  hdiutil create -volname "LidPilot ${RELEASE_LABEL}" -srcfolder "$dmg_root" -format UDZO "$DMG_PATH"
   codesign --force --timestamp --sign "$LIDPILOT_DEVELOPER_IDENTITY" "$DMG_PATH"
   xcrun notarytool submit "$DMG_PATH" --keychain-profile "$LIDPILOT_NOTARY_PROFILE" --wait
   xcrun stapler staple "$DMG_PATH"
@@ -426,13 +433,7 @@ run_dmg() {
 }
 
 write_release_notes() {
-  mkdir -p "$UPDATE_DIR"
-  if ! awk -v version="$VERSION" '
-    found && $0 ~ /^##[[:space:]]/ { exit }
-    $0 ~ "^##[[:space:]]+(\\[)?" version "(\\])?([[:space:]]|$)" { found = 1; print; next }
-    found { print }
-    END { if (!found) exit 1 }
-  ' "$CHANGELOG" > "$NOTES_PATH"; then
+  if ! extract_release_notes > "$NOTES_PATH"; then
     echo "could not extract release notes for ${VERSION} from CHANGELOG.md" >&2
     exit 1
   fi
@@ -440,13 +441,10 @@ write_release_notes() {
 }
 
 run_sign_update() {
+  require_new_path "$UPDATE_DIR"
   verify_signed_bundle
   xcrun stapler validate "$APP_PATH" >/dev/null
-  mkdir -p "$UPDATE_DIR"
-  if [[ -e "$UPDATE_ARCHIVE" || -e "$UPDATE_ARCHIVE.signature" || -e "$APPCAST_PATH" || -e "$NOTES_PATH" ]]; then
-    echo "refusing to overwrite existing Sparkle update files in $UPDATE_DIR" >&2
-    exit 1
-  fi
+  mkdir "$UPDATE_DIR"
   write_release_notes
   ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$UPDATE_ARCHIVE"
   local sign_update="$SPARKLE_TOOLS_DIR/sign_update"
@@ -497,6 +495,8 @@ run_sign_update() {
 }
 
 run_manifest() {
+  require_new_path "$MANIFEST_PATH"
+  check_directory "$UPDATE_DIR" || { echo "missing update directory: $UPDATE_DIR" >&2; exit 1; }
   verify_signed_bundle
   check_regular_file "$DMG_PATH" || { echo "missing stapled DMG: $DMG_PATH" >&2; exit 1; }
   if ! codesign --verify --strict "$DMG_PATH" >/dev/null 2>&1; then
@@ -542,7 +542,7 @@ run_manifest() {
       "feedURL" => feed,
       "downloadURL" => download,
       "files" => files
-    ) + "\n")
+    ) + "\n", mode: "wx")
   ' "$VERSION" "$RELEASE_LABEL" "$RELEASE_CHANNEL" "$RELEASE_HARDWARE_VALIDATION" "$BUILD" "$LIDPILOT_PAGES_URL" "$LIDPILOT_RELEASE_DOWNLOAD_URL" "$MANIFEST_PATH" "${LIDPILOT_PROFILE_BUILD:-0}" \
     "dmg" "$DMG_PATH" \
     "update-archive" "$UPDATE_ARCHIVE" \

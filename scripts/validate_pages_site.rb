@@ -897,17 +897,22 @@ end
 
 options = {}
 OptionParser.new do |opts|
-  opts.banner = "Usage: validate_pages_site.rb [--website PATH] [--publication rc|stable] [--verify-public-assets] [--require-stable-feed-absent] [--self-test]"
+  opts.banner = "Usage: validate_pages_site.rb [--website PATH] [--publication rc|stable] [--verify-public-assets] [--require-stable-feed-absent] [--self-test | --stable-build]"
   opts.on("--website PATH", "Validate this website directory (default: website)") { |value| options[:website] = value }
   opts.on("--publication CHANNEL", "Validate rc (default) or stable publication metadata") { |value| options[:publication] = value }
   opts.on("--verify-public-assets", "Fetch versioned stable GitHub Release assets and verify manifest hashes/signatures") { options[:verify_public_assets] = true }
   opts.on("--require-stable-feed-absent", "Require an anonymous stable-feed endpoint response of exactly HTTP 404 or 410") { options[:require_stable_absent] = true }
   opts.on("--self-test", "Validate the committed website and run focused rejection checks") { options[:self_test] = true }
+  opts.on("--stable-build", "Print the verified, checked-in stable build for offline release preflight") { options[:stable_build] = true }
 end.parse!
 
 begin
   defaults = JSON.parse(File.read(DEFAULTS_PATH))
-  if options[:self_test]
+  if options[:stable_build]
+    fail_validation("--stable-build must be used alone") unless options.keys == [:stable_build] && ARGV.empty?
+    stable = validate_stable_site(ROOT.join("website"), defaults)
+    puts stable.fetch(:manifest).fetch(:values).fetch("build")
+  elsif options[:self_test]
     fail_validation("--self-test cannot be combined with publication network guards") if options[:verify_public_assets] || options[:require_stable_absent]
     self_test(defaults)
   else
