@@ -72,15 +72,17 @@ function durationSeconds() {
   return (state.duration === "custom" ? Number(state.customMinutes) : Number(state.duration)) * 60;
 }
 function durationValid() {
+  if (state.duration === "custom" && !Number.isInteger(Number(state.customMinutes))) return false;
   const seconds = durationSeconds();
   return seconds === null || (Number.isFinite(seconds) && seconds >= 60 && seconds <= 7 * 24 * 3600);
 }
 function durationControls() {
   const options = [["30", "30 minutes"], ["60", "1 hour"], ["120", "2 hours"], ["240", "4 hours"], ["custom", "Custom duration…"], ["until", "Until a time…"], ["indefinite", "Until I stop it"]];
   let extra = "";
-  if (state.duration === "custom") extra = `<label class="duration-extra">Minutes <input class="custom-minutes" type="number" min="1" max="10080" step="1" value="${escapeHTML(state.customMinutes)}" aria-label="Custom duration in minutes"></label>`;
-  if (state.duration === "until") extra = `<label class="duration-extra">Until <input class="until-time" type="datetime-local" value="${escapeHTML(state.until)}" aria-label="Session end date and time"></label>`;
-  return `<div class="duration-block"><div class="duration-row"><span class="field-label">${icon("clock")}Duration</span><select class="duration-select" aria-label="Session duration">${options.map(([key, label]) => `<option value="${key}" ${state.duration === key ? "selected" : ""}>${label}</option>`).join("")}</select></div>${extra}${!durationValid() ? '<p class="settings-footnote">Choose a duration between 1 minute and 7 days.</p>' : ""}</div>`;
+  const problem = state.duration === "custom" ? "Enter 1 to 10,080 whole minutes." : "Choose an end time 1 minute to 7 days from now.";
+  if (state.duration === "custom") extra = `<label class="duration-extra">Minutes <input class="custom-minutes" type="number" min="1" max="10080" step="1" value="${escapeHTML(state.customMinutes)}" aria-label="Custom duration in minutes" aria-invalid="${!durationValid()}"></label>`;
+  if (state.duration === "until") extra = `<label class="duration-extra">Until <input class="until-time" type="datetime-local" value="${escapeHTML(state.until)}" aria-label="Session end date and time" aria-invalid="${!durationValid()}"></label>`;
+  return `<div class="duration-block"><div class="duration-row"><span class="field-label">${icon("clock")}Duration</span><select class="duration-select" aria-label="Session duration">${options.map(([key, label]) => `<option value="${key}" ${state.duration === key ? "selected" : ""}>${label}</option>`).join("")}</select></div>${extra}<p class="settings-footnote duration-problem" ${durationValid() ? "hidden" : ""}>${problem}</p></div>`;
 }
 function statusCopy() {
   switch (state.phase) {
@@ -259,12 +261,17 @@ document.addEventListener("input", event => {
   if (!custom && !until) return;
   if (custom) state.customMinutes = target.value;
   else state.until = target.value;
+  const invalid = !durationValid();
   // Preserve the field and caret while synchronizing the other previews.
   document.querySelectorAll(custom ? ".custom-minutes" : ".until-time").forEach(input => {
     if (input !== target) input.value = target.value;
+    input.setAttribute("aria-invalid", String(invalid));
   });
+  document.querySelectorAll(".duration-problem").forEach(note => { note.hidden = !invalid; });
+  const note = target.closest(".duration-block").querySelector(".duration-problem");
+  document.getElementById("announcer").textContent = invalid ? note.textContent : "";
   document.querySelectorAll(".session-clock").forEach(clock => { clock.outerHTML = clockFace(); });
-  document.querySelectorAll("[data-primary]").forEach(button => { button.disabled = state.phase === "off" && !durationValid(); });
+  document.querySelectorAll("[data-primary]").forEach(button => { button.disabled = state.phase === "off" && invalid; });
 });
 document.addEventListener("change", event => {
   const target = event.target;
