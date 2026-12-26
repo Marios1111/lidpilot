@@ -61,11 +61,39 @@ public struct HookSignal: Codable, Sendable {
 /// Provider differences end here. The controller receives the same small, ordered
 /// workload event contract as the supervised command wrapper.
 public struct HookRouter: Sendable {
+    private struct Target: Hashable, Sendable {
+        let turn: String
+        let task: String?
+    }
+
+    private struct Invocation: Hashable, Sendable {
+        let name: String
+        let id: String
+        let turn: String?
+        let task: String?
+    }
+
     private struct Session: Sendable {
         var turn: String?
         var sequence: UInt64 = 0
         var latest: Date = .distantPast
-        var seen = Set<String>()
+        var sessionBoundary: Date = .distantPast
+        var latestByTarget: [Target: (date: Date, sequence: UInt64)] = [:]
+        var nonces = Set<String>()
+        var invocations = Set<Invocation>()
+
+        mutating func remember(_ signal: HookSignal, turn: String?) -> Bool {
+            let tool = signal.invocationID.map {
+                Invocation(name: signal.eventName, id: $0, turn: turn, task: signal.taskID)
+            }
+            guard !nonces.contains(signal.nonce), tool.map({ !invocations.contains($0) }) ?? true else { return false }
+            // Keep transport replay checks independent of a Claude turn inferred at delivery.
+            if nonces.count >= 512 { nonces.removeAll(); invocations.removeAll() }
+            nonces.insert(signal.nonce)
+            if let tool { invocations.insert(tool) }
+            latest = max(latest, signal.capturedAt)
+            return true
+        }
     }
     private var sessions: [String: Session] = [:]
     public init() {}
@@ -76,48 +104,18 @@ public struct HookRouter: Sendable {
         guard (-5...60).contains(now.timeIntervalSince(signal.capturedAt)) else { throw ControlError.invalid }
         let key = signal.source.rawValue + ":" + signal.sessionID
         guard sessions[key] != nil || sessions.count < 128 else { throw ControlError.busy }
-        guard signal.capturedAt >= (sessions[key]?.latest ?? .distantPast) else { return [] }
         // Borrow the dictionary entry so inserting a nonce doesn't copy its entire history.
         return Self.route(signal, workloads: workloads, session: &sessions[key, default: Session()])
     }
 
     private static func route(_ signal: HookSignal, workloads: [WorkloadRecord], session: inout Session) -> [WorkloadEvent] {
-        let dedup = signal.invocationID.map { signal.eventName + ":" + $0 } ?? signal.nonce
-        guard !session.seen.contains(dedup) else { return [] }
-        // A bounded event-history window is enough for transport duplicates; the
-        // registry retains terminal task tombstones for the whole armed period.
-        if session.seen.count >= 512 { session.seen.removeAll() }
-        session.seen.insert(dedup)
-        session.latest = signal.capturedAt
-        if signal.eventName == "SessionStart" { return [] }
-        if signal.eventName == "SessionEnd" || (signal.eventName == "Interrupt" && signal.taskID == nil) {
-            // Disconnect/cancel is unknown, never successful completion. Release
-            // every matching child too, even when a final Stop hook was missed.
-            return workloads.filter {
-                $0.source == signal.source && $0.sessionID == signal.sessionID &&
-                (signal.eventName == "SessionEnd" || $0.turnID == signal.turnID) &&
-                ![.finished, .failed].contains($0.state)
-            }.map { record in
-                session.sequence = max(session.sequence, record.sequence) + 1
-                return WorkloadEvent(eventID: UUID().uuidString, source: signal.source, adapterVersion: signal.adapterVersion,
-                    sessionID: signal.sessionID, turnID: record.turnID, taskID: record.taskID,
-                    sequence: session.sequence, timestamp: signal.capturedAt, state: .unknown, exitCode: nil)
-            }
-        }
-        if signal.eventName == "UserPromptSubmit" {
-            session.turn = signal.turnID ?? UUID().uuidString
-        }
-        let knownTaskTurn = signal.taskID.flatMap { taskID in workloads.first {
-            $0.source == signal.source && $0.sessionID == signal.sessionID && $0.taskID == taskID
-        }?.turnID }
-        // Claude does not provide a native main-turn identifier in this adapter
-        // version. An uncorrelated late Stop/wait/failure cannot end a newer turn.
-        // Keep its last confirmed work state until the bounded missing-event limit.
-        if signal.source == .claude, signal.turnID == nil, knownTaskTurn == nil,
-           ["Stop", "StopFailure", "PermissionRequest", "Notification"].contains(signal.eventName) { return [] }
-        guard let turn = signal.turnID ?? knownTaskTurn ?? session.turn else { return [] }
+        guard signal.capturedAt >= session.sessionBoundary else { return [] }
+        let late = signal.capturedAt < session.latest
         let state: WorkloadState
         switch signal.eventName {
+        case "SessionStart":
+            if session.remember(signal, turn: signal.turnID) { session.sessionBoundary = signal.capturedAt }
+            return []
         case "UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStart": state = .working
         case "PermissionRequest", "Notification": state = .waiting
         case "Stop": state = .idle // A stop hook can still be followed by continuation.
@@ -126,7 +124,67 @@ public struct HookRouter: Sendable {
         case "Interrupt", "SessionEnd": state = .unknown
         default: return []
         }
+        let disconnect = signal.eventName == "SessionEnd" || (signal.eventName == "Interrupt" && signal.taskID == nil)
+        let correlatedTurn = signal.turnID ?? signal.taskID.flatMap { taskID in workloads.first {
+            $0.source == signal.source && $0.sessionID == signal.sessionID && $0.taskID == taskID
+        }?.turnID }
+        if late && !disconnect {
+            // A sibling may have already reported newer work. Only a correlated
+            // transition for a known, older target can bypass the session cutoff.
+            guard let turn = correlatedTurn,
+                  let previous = session.latestByTarget[Target(turn: turn, task: signal.taskID)],
+                  signal.capturedAt >= previous.date else { return [] }
+            if state == .working {
+                // Only an observed tool continuation can keep a known turn alive.
+                // Matching the applied sequence also excludes a pending cancellation.
+                guard signal.eventName == "PreToolUse" || signal.eventName == "PostToolUse",
+                      workloads.contains(where: {
+                          $0.source == signal.source && $0.sessionID == signal.sessionID &&
+                          $0.turnID == turn && $0.taskID == signal.taskID && $0.sequence == previous.sequence &&
+                          ($0.state == .working || $0.state == .idle || $0.state == .waiting)
+                      }) else { return [] }
+            }
+        }
+        guard session.remember(signal, turn: correlatedTurn ?? session.turn) else { return [] }
+
+        // Retain ordering across replay-window rotation. At the identity bound,
+        // discard only entries no longer represented in the bounded registry.
+        if session.latestByTarget.count >= 512 {
+            let retained = Set(workloads.lazy.filter {
+                $0.source == signal.source && $0.sessionID == signal.sessionID
+            }.map { Target(turn: $0.turnID, task: $0.taskID) })
+            session.latestByTarget = session.latestByTarget.filter { retained.contains($0.key) }
+        }
+        if disconnect {
+            if signal.eventName == "SessionEnd" { session.sessionBoundary = signal.capturedAt }
+            // Disconnect/cancel is unknown, never successful completion. Release
+            // matching children too, without cancelling work after this signal.
+            return workloads.compactMap { record in
+                guard record.source == signal.source, record.sessionID == signal.sessionID,
+                      signal.eventName == "SessionEnd" || record.turnID == signal.turnID,
+                      record.state != .finished, record.state != .failed else { return nil }
+                let target = Target(turn: record.turnID, task: record.taskID)
+                if late {
+                    guard let previous = session.latestByTarget[target], signal.capturedAt >= previous.date else { return nil }
+                }
+                session.sequence = max(session.sequence, record.sequence) + 1
+                session.latestByTarget[target] = (signal.capturedAt, session.sequence)
+                return WorkloadEvent(eventID: UUID().uuidString, source: signal.source, adapterVersion: signal.adapterVersion,
+                    sessionID: signal.sessionID, turnID: record.turnID, taskID: record.taskID,
+                    sequence: session.sequence, timestamp: signal.capturedAt, state: .unknown, exitCode: nil)
+            }
+        }
+        if signal.eventName == "UserPromptSubmit" {
+            session.turn = signal.turnID ?? UUID().uuidString
+        }
+        // Claude does not provide a native main-turn identifier in this adapter
+        // version. An uncorrelated late Stop/wait/failure cannot end a newer turn.
+        // Keep its last confirmed work state until the bounded missing-event limit.
+        if signal.source == .claude, correlatedTurn == nil,
+           ["Stop", "StopFailure", "PermissionRequest", "Notification"].contains(signal.eventName) { return [] }
+        guard let turn = correlatedTurn ?? session.turn else { return [] }
         session.sequence += 1
+        session.latestByTarget[Target(turn: turn, task: signal.taskID)] = (signal.capturedAt, session.sequence)
         return [WorkloadEvent(eventID: signal.nonce, source: signal.source, adapterVersion: signal.adapterVersion,
             sessionID: signal.sessionID, turnID: turn,
             taskID: signal.taskID,
