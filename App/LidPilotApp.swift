@@ -255,6 +255,13 @@ import LidPilotRuntime
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if cleanupConfirmed { return .terminateNow }
         guard let model else { return .terminateNow }
+        guard !model.controller.helperChangeInProgress else {
+            let alert = NSAlert()
+            alert.messageText = "Wait for the helper change to finish"
+            alert.informativeText = "Check Helper & Recovery, then quit LidPilot again."
+            alert.runModal()
+            return .terminateCancel
+        }
         if model.updater?.canTerminate == false {
             let alert = NSAlert()
             alert.messageText = "Finish the update with the lid open"
@@ -267,7 +274,7 @@ import LidPilotRuntime
         Task { @MainActor in
             await model.controller.stop()
             let clean = model.controller.phase == .off
-            if clean, model.updater?.canTerminate != false {
+            if clean, !model.controller.helperChangeInProgress, model.updater?.canTerminate != false {
                 model.stopObserving()
                 cleanupConfirmed = true
                 NSApp.terminate(nil)

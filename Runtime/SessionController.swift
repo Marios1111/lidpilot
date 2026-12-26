@@ -18,6 +18,7 @@ public enum SessionPhase: String, Codable, Sendable {
     public private(set) var message = SessionController.controlsOffMessage
     public private(set) var generation: UInt64 = 1
     public private(set) var updateBarrier = false
+    public private(set) var helperChangeInProgress = false
     public var helperAvailable = false {
         didSet {
             // A stale successful reply is not a current observation. The ownership
@@ -81,21 +82,24 @@ public enum SessionPhase: String, Codable, Sendable {
         let now = clock.now()
         return max(0.1, min(15, currentHolds(at: now).compactMap { $0.deadline.remaining(at: now) }.min() ?? 15))
     }
-    public var canStart: Bool { !updateBarrier && phase != .recovery && phase != .stopping }
+    public var canStart: Bool { !updateBarrier && !helperChangeInProgress && phase != .recovery && phase != .stopping }
     public var hasSession: Bool { requestedMode != nil || phase == .starting || phase == .active }
+    public var canChangeConfiguration: Bool {
+        !hasSession && !integrationsArmed && !updateBarrier && !helperChangeInProgress && phase != .stopping
+    }
 
     /// Configure before admission so every overlapping request has one policy.
     /// This holds a public idle-display assertion; it never unlocks a session
     /// or changes the user's password/lock preferences.
     public func setKeepsDesktopAvailable(_ enabled: Bool) throws {
-        guard !hasSession, !integrationsArmed, !updateBarrier, phase != .stopping else {
+        guard canChangeConfiguration else {
             throw RuntimeFailure.unavailable("Turn off sessions and Agent Tasks before changing desktop availability.")
         }
         keepsDesktopAvailable = enabled
     }
 
     public func refreshWhileOff() async {
-        guard !refreshingWhileOff, !hasSession, phase != .stopping, !updateBarrier else { return }
+        guard !refreshingWhileOff, !hasSession, phase != .stopping, !updateBarrier, !helperChangeInProgress else { return }
         refreshingWhileOff = true
         defer { refreshingWhileOff = false }
         let token = generation
@@ -542,8 +546,30 @@ public enum SessionPhase: String, Codable, Sendable {
         else if recalculate { await applyRequests(policy: plan.policy, notifyChange: false) }
     }
 
+    /// Recheck after the user's confirmation and exclude new work throughout
+    /// Service Management's asynchronous unregister/register transaction.
+    public func performHelperChange(_ change: @MainActor () async throws -> Void) async throws {
+        guard canChangeConfiguration else {
+            throw RuntimeFailure.unavailable("Finish any sessions, Agent Tasks or updates before changing the helper.")
+        }
+        helperChangeInProgress = true
+        defer { helperChangeInProgress = false }
+        guard sampler.sample(flag: .unknown).lid == .open else {
+            throw RuntimeFailure.unavailable("Open the lid before changing the helper.")
+        }
+        clearRequests()
+        let token = await stopControls(reason: Self.controlsOffMessage, safety: false)
+        guard token == generation, phase == .off, assertions == .off, cleanupVerified, !helperMayOwn else {
+            throw RuntimeFailure.unavailable("Resolve cleanup in Helper & Recovery before changing the helper.")
+        }
+        guard sampler.sample(flag: .unknown).lid == .open else {
+            throw RuntimeFailure.unavailable("Keep the lid open while changing the helper.")
+        }
+        try await change()
+    }
+
     public func recoverAfterConfirmation() async {
-        guard !hasSession, !updateBarrier, helperAvailable || !helperMayOwn else { return }
+        guard canChangeConfiguration, helperAvailable || !helperMayOwn else { return }
         let token = advance()
         publish(.stopping, "Checking recovery…")
         await enqueue { [self] in
@@ -567,7 +593,7 @@ public enum SessionPhase: String, Codable, Sendable {
     }
 
     public func stopAndSleep() async {
-        guard !updateBarrier else { return }
+        guard !updateBarrier, !helperChangeInProgress else { return }
         clearRequests()
         let token = await stopControls(reason: Self.controlsOffMessage, safety: false)
         guard token == generation, !updateBarrier, phase == .off, assertions == .off, !helperMayOwn else { return }
@@ -575,7 +601,7 @@ public enum SessionPhase: String, Codable, Sendable {
     }
 
     public var canBeginUpdate: Bool {
-        !hasSession && !integrationsArmed && !updateBarrier && (phase == .off || phase == .paused)
+        canChangeConfiguration && (phase == .off || phase == .paused)
     }
 
     public func beginUpdate(retryingInterruptedUpdate: Bool = false) async throws {

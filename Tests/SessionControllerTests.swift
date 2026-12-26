@@ -83,6 +83,65 @@ private final class CountingSampler: PowerSampling, @unchecked Sendable {
         return (controller, platform, power, transport)
     }
 
+    @Test func staleRecoveryConfirmationCannotInterruptAgentMonitoring() async throws {
+        let (controller, _, _, transport) = setup()
+        try controller.armWorkloads()
+        await controller.recoverAfterConfirmation()
+        #expect(controller.integrationsArmed && transport.requests.isEmpty)
+    }
+
+    @Test func staleHelperConfirmationDoesNotStopNewWorkOrUnregisterDuringUpdates() async throws {
+        let (c, _, power, _) = setup()
+        var changes = 0
+        try c.armWorkloads()
+        await #expect(throws: (any Error).self) { try await c.performHelperChange { changes += 1 } }
+        #expect(c.integrationsArmed)
+        await c.disarmWorkloads()
+        await c.start(mode: .display, duration: .seconds(300), policy: SafetyPolicy())
+        await #expect(throws: (any Error).self) { try await c.performHelperChange { changes += 1 } }
+        #expect(c.phase == .active && power.state.display == .on)
+        await c.stop()
+        try await c.beginUpdate()
+        await #expect(throws: (any Error).self) { try await c.performHelperChange { changes += 1 } }
+        #expect(changes == 0 && c.updateBarrier)
+    }
+
+    @Test func helperChangeBlocksCompetingOperationsUntilFailureOrSuccess() async throws {
+        let (c, _, power, transport) = setup()
+        var changes = 0
+        do {
+            try await c.performHelperChange {
+                changes += 1
+                await Task.yield()
+                #expect(c.helperChangeInProgress && !c.canChangeConfiguration && !c.canBeginUpdate)
+                await c.start(mode: .smart, duration: .seconds(300), policy: SafetyPolicy())
+                #expect(throws: (any Error).self) { try c.armWorkloads() }
+                await #expect(throws: (any Error).self) { try await c.beginUpdate() }
+                await #expect(throws: (any Error).self) { try await c.performHelperChange { changes += 1 } }
+                await c.recoverAfterConfirmation()
+                await c.stopAndSleep()
+                #expect(c.phase == .off && power.sleepRequests == 0 && power.state == .off)
+                #expect(!transport.requests.contains { $0.operation != .inspect })
+                throw RuntimeFailure.unavailable("Simulated registration failure")
+            }
+            Issue.record("Registration failure was swallowed")
+        } catch { #expect(error.localizedDescription == "Simulated registration failure") }
+        #expect(c.canChangeConfiguration && c.canStart && c.canBeginUpdate)
+        try await c.performHelperChange { changes += 1 }
+        #expect(changes == 2 && !c.helperChangeInProgress)
+    }
+
+    @Test func helperChangeRequiresOpenLidAndVerifiedLocalCleanup() async throws {
+        let (c, platform, power, _) = setup()
+        var changes = 0
+        platform.lid = .closed
+        await #expect(throws: (any Error).self) { try await c.performHelperChange { changes += 1 } }
+        platform.lid = .open
+        power.failRelease = true
+        await #expect(throws: (any Error).self) { try await c.performHelperChange { changes += 1 } }
+        #expect(changes == 0 && c.phase == .recovery && !c.helperChangeInProgress)
+    }
+
     @Test func startsOffAndDisplayDoesNotUseHelper() async {
         let (controller, _, power, transport) = setup()
         #expect(controller.phase == .off && controller.requestedMode == nil)

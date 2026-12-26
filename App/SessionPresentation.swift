@@ -44,7 +44,7 @@ struct SessionPresentation {
         let setup: Action = controller.phase == .unverified ? .checkHelper : .setUpHelper
         if controller.updateBarrier {
             primary = .updating
-        } else if controller.phase == .stopping {
+        } else if controller.phase == .stopping || controller.helperChangeInProgress {
             primary = .stopping
         } else if controller.phase == .recovery {
             primary = .recovery
