@@ -75,6 +75,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     var changingAgentTasks = false
     private(set) var controlAvailable = false
     var controlError: String?
+    private(set) var cliInstallMessage: String?
     private(set) var desktopAvailabilityError: String?
     var openPanel: (() -> Void)?
     var openWelcome: (() -> Void)?
@@ -206,9 +207,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         Task { await controller.stop(reason: reason, safety: true) }
     }
 
-    var canChangeDesktopAvailability: Bool {
-        !controller.hasSession && !controller.integrationsArmed && !controller.updateBarrier && controller.phase != .stopping
-    }
+    var canChangeDesktopAvailability: Bool { controller.canChangeConfiguration }
 
     func chooseMode(_ mode: Mode) {
         guard controller.manualMode != nil else { selectedMode = mode; return }
@@ -309,8 +308,10 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let directory = panel.url else { return }
         let executable = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/lidpilot-cli")
-        do { try CLIFileOperations.install(executable: executable, directory: directory); controlError = "CLI link installed. Enable local CLI control to use it." }
-        catch { controlError = error.localizedDescription }
+        do {
+            try CLIFileOperations.install(executable: executable, directory: directory)
+            cliInstallMessage = controlAvailable ? "CLI link installed." : "CLI link installed. Connect local control to use it."
+        } catch { cliInstallMessage = error.localizedDescription }
     }
     func stopObserving() {
         pendingObservation?.cancel()
@@ -362,7 +363,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         refreshHookSetup()
     }
     func configureAgent(_ source: WorkloadSource, install: Bool) {
-        guard !isPreview, !controller.integrationsArmed, !controller.hasSession, !controller.updateBarrier,
+        guard !isPreview, !changingAgentTasks, controller.canChangeConfiguration,
               let version = HookSignal.versions[source] else { return }
         do {
             guard FileManager.default.isExecutableFile(atPath: hookExecutable.path) else { throw ControlError.unavailable }
@@ -375,14 +376,18 @@ enum DurationChoice: String, CaseIterable, Identifiable {
                 alert.addButton(withTitle: "Cancel")
                 alert.addButton(withTitle: install ? "Update Hooks" : "Remove Hooks")
                 guard alert.runModal() == .alertSecondButtonReturn, config == hookConfigURL(source),
-                      !controller.integrationsArmed, !controller.hasSession, !controller.updateBarrier else { return }
+                      !changingAgentTasks, controller.canChangeConfiguration else { return }
             }
             try CLIFileOperations.configureHooks(at: config, source: source, version: version,
                 executable: hookExecutable, install: install, confirmedTarget: target)
-            if install { cliEnabled = true }
-            agentSetupMessage = install
-                ? "Connection installed. Review the hooks in your agent, then turn on Agent Tasks and start a new local turn."
-                : "LidPilot's hooks were removed. Your other hooks are unchanged."
+            if install {
+                enableOrRetryLocalConnection()
+                if !controlAvailable {
+                    agentSetupMessage = "Hooks installed. Retry the local connection above before turning on Agent Tasks."
+                }
+            } else {
+                agentSetupMessage = "LidPilot’s hooks were removed. Your other hooks are unchanged."
+            }
         } catch {
             agentSetupMessage = "Could not change the connection: \(error.localizedDescription) Open your agent once to create its configuration folder, or choose that folder below."
         }
@@ -405,17 +410,26 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     var agentTaskHint: String {
         if !onboardingComplete { return "Finish Welcome & Help to enable agent tasks." }
         if !cliEnabled {
-            return hookInstallations.values.contains(.installed)
-                ? "Turn on local CLI control in Settings → Command Line."
-                : "Connect your agent once to enable this switch."
+            if hookInstallations.values.contains(.installed) { return "Enable the local connection to use your installed hooks." }
+            if !hookSetupErrors.isEmpty || hookInstallations.values.contains(.needsRepair) {
+                return "Check your agent’s configuration, then connect or repair it."
+            }
+            return "Connect Codex or Claude Code to enable this switch."
         }
-        if !controlAvailable { return controlError ?? "Local connection unavailable. Check Agent Tasks settings." }
+        if !controlAvailable { return controlError ?? "The local connection is unavailable. Try reconnecting." }
         if workloadMode.needsHelper && !closedLidReady { return "Enable the helper in Settings for \(workloadMode.title)." }
+        if controller.helperChangeInProgress { return "Wait for the helper change to finish." }
         if !controller.canStart { return controller.message }
-        if lastHookReceived.isEmpty && controller.integrationsArmed && !controller.workloads.records.contains(where: { $0.source != .command }) {
-            return "Start a new local turn in your agent. No event received yet."
+        if !controller.integrationsArmed {
+            if !hookInstallations.values.contains(.installed) {
+                return "Connect an agent or check its existing hooks before starting a task."
+            }
+            return "Turn this on before a new task to use \(workloadMode.title)."
         }
-        return "Task behavior: \(workloadMode.title)"
+        if !controller.workloads.records.contains(where: { $0.source != .command }) {
+            return "Start a new local turn. Monitoring alone won’t keep your Mac awake."
+        }
+        return "While an agent works, use \(workloadMode.title)."
     }
 
     var workloadOptions: WorkloadOptions {
@@ -443,8 +457,23 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         }
     }
 
+    func enableOrRetryLocalConnection() {
+        guard controller.canChangeConfiguration, !changingAgentTasks else { return }
+        if !cliEnabled { cliEnabled = true }
+        else if !controlAvailable { configureControl() }
+        agentSetupMessage = nil
+    }
+
+    #if DEBUG
+    func setPreviewControlAvailable(_ available: Bool) {
+        guard isPreview, ProcessInfo.processInfo.environment["LIDPILOT_CONTROL_TESTING"] != "1" else { return }
+        controlAvailable = available && cliEnabled
+    }
+    #endif
+
     private func configureControl() {
         controlAvailable = false
+        controlError = nil
         guard cliEnabled else {
             controlServer?.stop(); controlServer = nil
             if controller.integrationsArmed { armTasks(false) }
@@ -459,7 +488,11 @@ enum DurationChoice: String, CaseIterable, Identifiable {
                 return await self.handleControl(request)
             }
         }
-        do { try controlServer?.start(path: LocalControl.path(channel: channel)); controlAvailable = true; controlError = nil }
+        do {
+            guard let controlServer else { throw ControlError.unavailable }
+            try controlServer.start(path: LocalControl.path(channel: channel))
+            controlAvailable = true
+        }
         catch { controlError = error.localizedDescription }
     }
 
@@ -514,7 +547,15 @@ enum DurationChoice: String, CaseIterable, Identifiable {
                 try await controller.handleWorkload(request.event!, mode: mode, policy: policy, options: options,
                                                     explicitStart: request.operation == .taskStart)
             case .hook:
-                try await controller.handleHook(request.hook!, mode: workloadMode, policy: policy, options: workloadOptions)
+                do {
+                    try await controller.handleHook(request.hook!, mode: workloadMode, policy: policy, options: workloadOptions)
+                } catch {
+                    if !controller.integrationsArmed {
+                        onStatusChange?()
+                        if controller.hasSession { controlError = "Agent Tasks turned off. \(error.localizedDescription)" }
+                    }
+                    throw error
+                }
             default: return reply(.invalidInput)
             }
             return reply(.success)

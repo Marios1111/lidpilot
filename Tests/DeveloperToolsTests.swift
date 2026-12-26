@@ -274,7 +274,15 @@ struct DeveloperToolsTests {
         defer { server.stop(); try? FileManager.default.removeItem(atPath: directory) }
         let response = try await Task.detached { try LocalControl.send(ControlRequest(.status), path: path, timeout: 2) }.value
         #expect(response.code == .success && response.message == "status")
-        #expect(throws: (any Error).self) { try LocalControlServer { _ in ControlReply(code: .success, message: "wrong") }.start(path: path) }
+        let retry = LocalControlServer { _ in ControlReply(code: .success, message: "reconnected") }
+        defer { retry.stop() }
+        #expect(throws: ControlError.busy) { try retry.start(path: path) }
+        let original = try await Task.detached { try LocalControl.send(ControlRequest(.status), path: path, timeout: 2) }.value
+        #expect(original.message == "status")
+        server.stop()
+        try retry.start(path: path)
+        let restored = try await Task.detached { try LocalControl.send(ControlRequest(.status), path: path, timeout: 2) }.value
+        #expect(restored.message == "reconnected")
         chmod(directory, 0o755)
         #expect(throws: (any Error).self) { try LocalControl.send(ControlRequest(.status), path: path) }
         chmod(directory, 0o700)

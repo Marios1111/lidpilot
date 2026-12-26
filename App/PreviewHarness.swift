@@ -151,6 +151,10 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
             throw RuntimeFailure.unavailable("Product preview cleanup failed.")
         }
     }
+    try render(SettingsView(model: model, initialSection: .agents), name: "settings-agents-new", width: 709)
+    model.hookSetupErrors[.codex] = "Could not read the configuration safely. Choose the agent’s config folder or repair its file."
+    try render(SettingsView(model: model, initialSection: .agents), name: "settings-agents-unreadable", width: 709)
+    model.hookSetupErrors.removeAll()
     model.cliEnabled = true
     // Installed hooks can keep firing after Turn Off. They must not update
     // the connection UI or start a request while monitoring is disabled.
@@ -162,11 +166,20 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
         throw RuntimeFailure.unavailable("A disarmed hook changed the preview state.")
     }
     model.hookInstallations[.codex] = .installed
+    model.setPreviewControlAvailable(false)
+    model.controlError = "The local connection is unavailable. Check your configuration, then try again."
+    guard !model.canEnableAgentTasks else { throw RuntimeFailure.unavailable("Unavailable local connection allowed monitoring.") }
+    try render(SettingsView(model: model, initialSection: .agents), name: "settings-agents-retry", width: 709)
+    model.enableOrRetryLocalConnection()
+    guard model.controlAvailable, model.controlError == nil, model.hookInstallations[.codex] == .installed else {
+        throw RuntimeFailure.unavailable("Retry should reconnect without changing installed hooks.")
+    }
     model.armTasks(true)
     guard model.controller.integrationsArmed, model.controller.protectedWorkloads.isEmpty else {
         throw RuntimeFailure.unavailable("Agent monitoring was not enabled independently of protection.")
     }
     try render(PilotPanel(model: model), name: "panel-agent-ready", width: 370)
+    try render(SettingsView(model: model, initialSection: .agents), name: "settings-agents-waiting", width: 709)
     model.showAgentControls = false
     try render(PilotPanel(model: model), name: "panel-agent-visible-while-on", width: 370)
     model.showAgentControls = true
@@ -179,6 +192,7 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
     model.lastHookReceived[.codex] = Date()
     try render(PilotPanel(model: model), name: "panel-tasks-light", width: 370)
     try render(PilotPanel(model: model), name: "panel-tasks-dark", width: 370, scheme: .dark)
+    try render(SettingsView(model: model, initialSection: .agents), name: "settings-agents-working", width: 709, scheme: .dark)
     model.armTasks(false)
     for _ in 0..<200 where model.changingAgentTasks { try await Task.sleep(for: .milliseconds(5)) }
     guard !model.controller.integrationsArmed, model.controller.manualMode == .display,
@@ -214,9 +228,10 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
         try render(SettingsView(model: model, initialSection: section), name: name + "-dark", width: 709, scheme: .dark)
     }
     model.cliEnabled = false
-    guard !model.canEnableAgentTasks, model.agentTaskHint.contains("Command Line") else {
-        throw RuntimeFailure.unavailable("An installed hook with local control off must point to Command Line.")
+    guard !model.canEnableAgentTasks, !model.controlAvailable, model.hookInstallations[.codex] == .installed else {
+        throw RuntimeFailure.unavailable("An installed hook cannot enable monitoring without local control.")
     }
+    try render(SettingsView(model: model, initialSection: .agents), name: "settings-agents-enable", width: 709)
     try render(WelcomeView(model: model), name: "welcome", width: 520)
     try render(WelcomeView(model: model), name: "welcome-dark", width: 520, scheme: .dark)
     for (state, name) in [(PreviewTransport.Inspection.unavailable, "unverified"), (.recovery, "recovery")] {

@@ -28,6 +28,7 @@ if not any(b'LIDPILOT_PREVIEW_CAPTURE_DIR' in binary.read_bytes()
 output.mkdir(parents=True, exist_ok=True)
 previous = {p.name: p.stat().st_mtime_ns for p in output.glob('*.png')}
 environment = os.environ.copy()
+environment.pop('LIDPILOT_CONTROL_TESTING', None)
 environment.update(LIDPILOT_UI_TESTING='1', LIDPILOT_PREVIEW_CAPTURE_DIR=str(output))
 try:
     result = subprocess.run([str(executable)], env=environment, capture_output=True,
@@ -43,6 +44,8 @@ names = ['panel-off-light', 'panel-off-dark', 'panel-active', 'keep-screen-on', 
          'settings-desktop-availability', 'panel-desktop-availability',
          'panel-lock-prevention-selected', 'panel-desktop-availability-dark',
          'panel-tasks-light', 'panel-tasks-dark', 'panel-agent-ready', 'panel-agent-visible-while-on', 'panel-agent-hidden',
+         'settings-agents-new', 'settings-agents-unreadable', 'settings-agents-retry', 'settings-agents-enable',
+         'settings-agents-waiting', 'settings-agents-working',
          'settings-agents', 'settings-agents-dark', 'settings-developer', 'settings-developer-dark', 'settings-shortcuts', 'settings-updates', 'settings-diagnostics',
          'product-off', 'product-follow-lid', 'product-keep-screen-on', 'product-keep-mac-running',
          'panel-active-dark', 'panel-recovery', 'panel-recovery-dark', 'panel-unverified', 'panel-unverified-dark',

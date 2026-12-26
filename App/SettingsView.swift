@@ -156,7 +156,7 @@ struct SettingsView: View {
                     switch section {
                     case .general: general
                     case .safety: safety
-                    case .agents: AgentTasksSettings(model: model)
+                    case .agents: AgentTasksSettings(model: model) { section = .helper }
                     case .developer: developer
                     case .shortcuts: Section("Global shortcuts") { ShortcutSettingsView(shortcuts: model.shortcuts) }
                     case .helper: helper
@@ -220,20 +220,37 @@ struct SettingsView: View {
             .accessibilityRepresentation { Text("\(title): \(value)") }
     }
 
+    // Keep defaults editable for a manual session alongside an armed agent.
+    private var canEditSessionDefaults: Bool { model.controller.canStart && !model.controller.hasSession }
+    private var sessionDefaultsHint: String {
+        guard canEditSessionDefaults else {
+            if model.controller.phase == .recovery { return "Finish recovery before changing the defaults." }
+            if model.controller.hasSession { return "Finish your current session to change the defaults." }
+            return configurationHint
+        }
+        return model.duration == .until
+            ? "The menu bar and the start shortcut use this end time. Choose a new time after it passes."
+            : "The menu bar and the start shortcut use these choices for your next session."
+    }
+
+    private var configurationHint: String {
+        if model.controller.updateBarrier { return "Finish the update before changing these settings." }
+        if model.controller.helperChangeInProgress { return "Wait for the helper change to finish." }
+        if model.controller.phase == .stopping { return "Wait for cleanup to finish." }
+        return "Turn off Agent Tasks and all sessions to change these settings."
+    }
+
     private var general: some View {
         Group {
             Section("Session defaults") {
                 Picker("Preferred mode", selection: $model.selectedMode) {
                     ForEach(Mode.allCases, id: \.self) { Text($0.title).tag($0) }
-                }.disabled(model.controller.hasSession)
+                }.disabled(!canEditSessionDefaults)
                 Picker("Session duration", selection: $model.duration) {
                     ForEach(DurationChoice.allCases) { Text($0.title).tag($0) }
-                }.disabled(model.controller.hasSession)
-                DurationValueEditor(model: model).disabled(model.controller.hasSession)
-                Text(model.duration == .until
-                     ? "The menu bar and the start shortcut use this end time. Choose a new time after it passes."
-                     : "The menu bar and the start shortcut use these choices for your next session.")
-                    .font(.caption).foregroundStyle(.supportingText)
+                }.disabled(!canEditSessionDefaults)
+                DurationValueEditor(model: model).disabled(!canEditSessionDefaults)
+                Text(sessionDefaultsHint).font(.caption).foregroundStyle(.supportingText)
             }
             Section("Startup and notifications") {
                 Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLogin($0) }))
@@ -259,7 +276,7 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.supportingText)
                 Text(model.canChangeDesktopAvailability
                      ? "Start while unlocked. Follow Lid still dims the built-in display when closed."
-                     : "Turn off sessions and Agent Tasks to change this setting.")
+                     : configurationHint)
                     .font(.caption).foregroundStyle(.supportingText)
                 if let error = model.desktopAvailabilityError { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
             }
@@ -273,7 +290,7 @@ struct SettingsView: View {
                 }
                 Text("The battery cutoff applies to every mode, including Keep Screen On.")
                     .font(.caption).foregroundStyle(.supportingText)
-            }.disabled(model.controller.hasSession)
+            }.disabled(!model.controller.canChangeConfiguration)
             Section("Follow Lid and Keep Mac Running") {
                 Toggle("Allow sessions on battery", isOn: $model.allowBattery)
                 Toggle("Pause in Low Power Mode on battery", isOn: $model.respectLowPower)
@@ -282,13 +299,16 @@ struct SettingsView: View {
                      ? "These modes can run on battery until a safety limit is reached."
                      : "Unplugging pauses these modes, even with the lid open.")
                     .font(.caption).foregroundStyle(.supportingText)
-            }.disabled(model.controller.hasSession)
+            }.disabled(!model.controller.canChangeConfiguration)
             Section("Heat and ventilation") {
                 statusRow("Thermal protection", value: "Always on")
                 Text("Serious or critical thermal pressure ends the session. Safety pauses require an explicit restart.").font(.caption).foregroundStyle(.supportingText)
             }
             Section {
-                Text("Change these settings while sessions are off. Keep your Mac on a ventilated surface, never in a bag.")
+                if !model.controller.canChangeConfiguration {
+                    Text(configurationHint).font(.caption).foregroundStyle(.supportingText)
+                }
+                Text("Keep your Mac on a ventilated surface, never in a bag.")
                     .font(.caption).foregroundStyle(.supportingText)
             }
         }
@@ -297,10 +317,19 @@ struct SettingsView: View {
         Group {
             Section("Local access") {
                 Toggle("Allow local CLI control", isOn: $model.cliEnabled)
-                    .disabled(model.controller.hasSession || model.controller.updateBarrier)
+                    .disabled(!model.controller.canChangeConfiguration || model.changingAgentTasks)
+                if !model.controller.canChangeConfiguration {
+                    Text(configurationHint).font(.caption).foregroundStyle(.supportingText)
+                }
                 Text("Lets scripts running as your Mac user ask this app to start, stop, and report status. Every action uses the same safety checks.")
                     .font(.caption).foregroundStyle(.supportingText)
+                if let error = model.controlError {
+                    Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary)
+                }
+                if model.cliEnabled && !model.controlAvailable { LocalConnectionButton(model: model) }
                 Button("Install CLI in a Folder…") { model.installCLI() }
+                    .disabled(model.isPreview || model.controller.updateBarrier)
+                if let message = model.cliInstallMessage { Text(message).font(.caption) }
                 Text("Creates a lidpilot link in a folder you choose. Existing files and shell settings are preserved.")
                     .font(.caption).foregroundStyle(.supportingText)
             }
@@ -308,7 +337,6 @@ struct SettingsView: View {
                 Text("For Codex and Claude Code, use Agent Tasks. You do not need to install a shell command for that connection.")
                     .font(.caption).foregroundStyle(.supportingText)
                 Button("Open Agent Tasks") { section = .agents }
-                if let error = model.controlError { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
             }
         }
     }

@@ -97,8 +97,9 @@ struct PilotPanel: View {
             }
             .disabled(!controller.canStart || controller.phase == .starting)
 
+            // An armed agent can coexist with a new manual session.
             SessionLength(model: model, visible: visible)
-                .disabled(controller.updateBarrier || controller.phase == .stopping)
+                .disabled(!controller.canStart || controller.phase == .starting)
             if let additional = session.additional {
                 Button(additional.title) { perform(additional) }
                     .disabled(additional == .addManual && model.durationProblem != nil)
@@ -204,15 +205,19 @@ struct PilotPanel: View {
             WorkloadActivityView(model: model)
             HStack {
                 let connections = AppModel.agentSources.filter { model.hookInstallations[$0] == .installed }
-                if !model.hookSetupErrors.isEmpty {
-                    Text("Setup needs attention")
-                } else if !connections.isEmpty {
+                let needsAttention = !model.hookSetupErrors.isEmpty || model.hookInstallations.values.contains(.needsRepair)
+                if needsAttention {
+                    Text("Check agent setup")
+                } else if !controller.integrationsArmed && !connections.isEmpty {
                     Text(connections.map(\.agentTitle).joined(separator: ", ") + " hooks installed")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 0)
-                Button(connections.isEmpty && model.lastHookReceived.isEmpty ? "Set Up Agent Tasks…" : "Manage Agent Tasks…") {
+                Spacer(minLength: 4)
+                let isNew = connections.isEmpty && model.lastHookReceived.isEmpty && !controller.integrationsArmed
+                Button(isNew && !needsAttention ? "Set Up Agent Tasks…" : "Manage Agent Tasks…") {
                     onSettings?(.agents)
-                }.buttonStyle(.link)
+                }.buttonStyle(.link).fixedSize()
+                    .accessibilityHint("Connect a local agent, check events or repair the connection in Settings.")
             }.font(.caption)
         }
     }
@@ -231,7 +236,7 @@ struct PilotPanel: View {
                 Button { Task { await controller.stopAndSleep() } } label: {
                     Label("Stop & Sleep", systemImage: "moon.zzz")
                 }
-                .disabled(controller.updateBarrier || controller.phase == .stopping)
+                .disabled(controller.updateBarrier || controller.helperChangeInProgress || controller.phase == .stopping)
                 .help("Release LidPilot’s controls and ask macOS to sleep")
                 Spacer()
                 if let sample = controller.observation {
