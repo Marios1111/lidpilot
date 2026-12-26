@@ -469,7 +469,6 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         }
         guard cliEnabled else { return reply(.blocked, "CLI control is disabled.") }
         do { try request.validate() } catch { return reply(.invalidInput) }
-        if request.operation == .hook, let signal = request.hook { lastHookReceived[signal.source] = Date() }
         if request.operation == .status || request.operation == .diagnostics {
             refreshHelper()
             if controller.hasSession { await controller.reconcile() } else { await controller.refreshWhileOff() }
@@ -481,6 +480,12 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         }
         guard onboardingComplete else { return reply(.approvalRequired, "Complete LidPilot's welcome screen first.") }
         guard controller.canStart else { return reply(.blocked) }
+        if request.operation == .hook, let signal = request.hook {
+            // Providers can keep invoking installed hooks while monitoring is off.
+            // Ignore them without touching the UI or querying Service Management.
+            guard controller.integrationsArmed else { return reply(.blocked, "Task hooks are disarmed.") }
+            lastHookReceived[signal.source] = Date()
+        }
         refreshHelper()
         let mode = request.mode ?? workloadMode
         if [.start, .taskStart, .arm].contains(request.operation), mode.needsHelper, !closedLidReady {
@@ -509,7 +514,6 @@ enum DurationChoice: String, CaseIterable, Identifiable {
                 try await controller.handleWorkload(request.event!, mode: mode, policy: policy, options: options,
                                                     explicitStart: request.operation == .taskStart)
             case .hook:
-                guard controller.integrationsArmed else { return reply(.blocked, "Task hooks are disarmed.") }
                 try await controller.handleHook(request.hook!, mode: workloadMode, policy: policy, options: workloadOptions)
             default: return reply(.invalidInput)
             }

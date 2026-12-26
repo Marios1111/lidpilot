@@ -152,6 +152,15 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
         }
     }
     model.cliEnabled = true
+    // Installed hooks can keep firing after Turn Off. They must not update
+    // the connection UI or start a request while monitoring is disabled.
+    let ignored = HookSignal(source: .codex, adapterVersion: "0.154.0",
+                             eventName: "UserPromptSubmit", sessionID: "preview", turnID: "ignored")
+    let ignoredReply = await model.handleControl(ControlRequest(.hook, hook: ignored))
+    guard ignoredReply.code == .blocked, model.lastHookReceived.isEmpty,
+          model.controller.phase == .off, model.controller.workloads.records.isEmpty else {
+        throw RuntimeFailure.unavailable("A disarmed hook changed the preview state.")
+    }
     model.hookInstallations[.codex] = .installed
     model.armTasks(true)
     guard model.controller.integrationsArmed, model.controller.protectedWorkloads.isEmpty else {
