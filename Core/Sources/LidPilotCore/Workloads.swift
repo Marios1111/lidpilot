@@ -432,12 +432,14 @@ public struct WorkloadRegistry: Sendable {
         }
 
         if records.count >= 128 {
+            // A soft hold may resume. Only terminal or hard-expired identities
+            // can give up their record, and neither may start a fresh deadline.
             guard let endedIndex = records.indices
-                .filter({ tombstones.contains(records[$0].id) })
+                .filter({ tombstones.contains(records[$0].id) || records[$0].hardDeadline.isExpired(at: at) })
                 .min(by: { records[$0].updatedAt.wallDate < records[$1].updatedAt.wallDate }) else {
                 throw WorkloadError.recordCapacityReached
             }
-            records.remove(at: endedIndex)
+            tombstones.insert(records.remove(at: endedIndex).id)
         }
 
         records.append(WorkloadRecord(

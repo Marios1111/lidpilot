@@ -328,6 +328,37 @@ final class WorkloadTests: CoreTestCase {
         ))
     }
 
+    func testCapacityReclaimsHardExpiredIdleAndUnknownRecordsWithoutReplayingThem() throws {
+        var registry = WorkloadRegistry()
+        for index in 0..<128 {
+            let options = index < 2
+                ? WorkloadOptions(staleAfter: 60, maximumDuration: index == 0 ? 120 : 123)
+                : WorkloadOptions()
+            try registry.apply(event("start", turn: "t-\(index)", sequence: 1, state: .working),
+                               mode: .display, options: options, at: clock(continuous: 100))
+        }
+        try registry.apply(event("stop", turn: "t-0", sequence: 2, state: .idle),
+                           mode: .display, at: clock(continuous: 101))
+        registry.expire(at: clock(continuous: 160))
+        XCTAssertEqual(registry.records.prefix(2).map(\.state), [.idle, .unknown])
+        let next = event("next", turn: "next", sequence: 1, state: .working)
+        // A settled or stale turn can still resume within its original maximum.
+        XCTAssertThrowsError(try registry.apply(next, mode: .display, at: clock(continuous: 219))) {
+            XCTAssertEqual($0 as? WorkloadError, .recordCapacityReached)
+        }
+
+        // No heartbeat is guaranteed while there are no holds for these turns.
+        XCTAssertTrue(try registry.apply(next, mode: .display, at: clock(continuous: 220)))
+        XCTAssertTrue(try registry.apply(event("another", turn: "another", sequence: 1, state: .working),
+                                         mode: .display, at: clock(continuous: 223)))
+        XCTAssertEqual(registry.activeHolds(at: clock(continuous: 223)).count, 128)
+        for turn in ["t-0", "t-1"] {
+            XCTAssertFalse(registry.records.contains { $0.turnID == turn })
+            XCTAssertFalse(try registry.apply(event("replay", turn: turn, sequence: 3, state: .working),
+                                              mode: .display, at: clock(continuous: 224)))
+        }
+    }
+
     func testIdentityHistoryIsBoundedAndRequiresRearmAtCapacity() throws {
         var registry = WorkloadRegistry()
         for index in 0..<512 {
