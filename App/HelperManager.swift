@@ -52,7 +52,8 @@ import LidPilotRuntime
         if status == .enabled || status == .requiresApproval { try await service.unregister() }
         refresh()
         guard status == .notRegistered || status == .notFound else {
-            throw RuntimeFailure.unavailable("The helper is still registered. The update cannot proceed.")
+            throw RuntimeFailure.unavailable("The helper is still registered. Check Login Items & Extensions and try again.")
         }
+        error = nil
     }
 }

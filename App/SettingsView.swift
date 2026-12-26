@@ -117,7 +117,8 @@ struct SettingsView: View {
         let text: String
     }
     @State private var exportPreview: Report?
-    @State private var removingHelper = false
+    private enum HelperChange { case remove, repair }
+    @State private var helperChange: HelperChange?
     @State private var actionError: String?
 
     init(model: AppModel, initialSection: SettingsSection = .general,
@@ -184,20 +185,26 @@ struct SettingsView: View {
         .alert("Restore normal sleep policy?", isPresented: $model.showRecoveryConfirmation) {
             Button("Cancel", role: .cancel) {}
             Button("Restore Sleep Policy", role: .destructive) { Task { await model.controller.recoverAfterConfirmation() } }
+                .disabled(!canAttemptRecovery || !model.helper.enabled)
         } message: {
             Text("This changes the system-wide sleep override. Quit other closed-lid controllers, open the lid and save your work. Your Mac may sleep afterward.")
         }
-        .alert("Remove the helper?", isPresented: $removingHelper) {
+        .alert(helperChange == .repair ? "Repair the helper?" : "Remove the helper?",
+               isPresented: Binding(get: { helperChange != nil }, set: { if !$0 { helperChange = nil } }),
+               presenting: helperChange) { change in
             Button("Cancel", role: .cancel) {}
-            Button("Remove Helper", role: .destructive) {
+            Button(change == .repair ? "Repair Helper" : "Remove Helper", role: change == .repair ? nil : .destructive) {
+                actionError = nil
                 Task {
-                    await model.controller.stop()
-                    guard model.controller.phase == .off else { return }
-                    do { try await model.helper.unregister(); model.refreshHelper() }
+                    do { try await model.changeHelper(repair: change == .repair) }
                     catch { actionError = error.localizedDescription }
                 }
-            }
-        } message: { Text("LidPilot will verify that its controls are off before removing its helper registration.") }
+            }.disabled(!canManageHelper)
+        } message: { change in
+            Text(change == .repair
+                 ? "Keep the lid open. LidPilot will check cleanup and register the helper again. macOS may ask you to approve it."
+                 : "Keep the lid open. LidPilot will check cleanup and remove its helper. Closed-lid modes will need approval again.")
+        }
         .sheet(item: $exportPreview) { report in
             VStack(alignment: .leading, spacing: 16) {
                 Text("Review before exporting").font(.title2.weight(.semibold))
@@ -340,6 +347,14 @@ struct SettingsView: View {
             }
         }
     }
+    private var canManageHelper: Bool {
+        !model.isPreview && model.helper.signed && model.controller.canChangeConfiguration
+    }
+
+    private var canAttemptRecovery: Bool {
+        model.controller.canChangeConfiguration
+    }
+
     private var helper: some View {
         Group {
             Section("Closed-lid support") {
@@ -347,16 +362,24 @@ struct SettingsView: View {
                 Text("Follow Lid and Keep Mac Running use a privileged helper to change one sleep setting. Keep Screen On works without it.").font(.caption).foregroundStyle(.supportingText)
                 HStack {
                     Button(model.helper.status == .requiresApproval ? "Open System Settings" : "Enable Helper") {
-                        if model.helper.status == .requiresApproval { model.helper.openApproval() } else { model.approveHelper() }
-                    }.disabled(!model.helper.signed || model.helper.enabled || model.controller.hasSession)
-                    Button("Refresh") { model.requestObservation() }
+                        actionError = nil
+                        model.approveHelper()
+                    }.disabled(!canManageHelper || model.helper.enabled)
+                    Button("Refresh") { actionError = nil; model.requestObservation() }
+                        .accessibilityLabel("Refresh helper status")
                 }
-                if !model.helper.signed {
+                if model.controller.updateBarrier {
+                    Text("Finish the update before changing the helper.").font(.caption)
+                } else if model.controller.hasSession || model.controller.integrationsArmed {
+                    Text("Turn off Agent Tasks and all sessions before changing the helper.").font(.caption)
+                } else if !model.helper.signed {
                     Text("Use the publisher-signed app to enable the helper.").font(.caption)
                 } else if model.helper.status == .requiresApproval {
                     Text("Allow LidPilot in Login Items & Extensions, then refresh.").font(.caption)
                 }
-                if let error = model.helper.error { Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary) }
+                if let error = actionError ?? model.helper.error {
+                    Text(error).font(.caption.weight(.medium)).foregroundStyle(.primary)
+                }
             }
             Section("Last observation") {
                 statusRow("Session", value: model.menuBarStatus)
@@ -369,23 +392,20 @@ struct SettingsView: View {
             }
             Section("Recovery") {
                 Button("Retry LidPilot Cleanup") { Task { await model.controller.stop() } }
-                    .disabled(model.controller.hasSession || model.controller.updateBarrier)
+                    .disabled(!canAttemptRecovery)
                 Button("Restore Normal Sleep Policy…") { model.showRecoveryConfirmation = true }
-                    .disabled(!model.helper.enabled || model.controller.hasSession || model.controller.updateBarrier)
-                Button("Remove Helper…") { removingHelper = true }.disabled(!model.helper.signed || model.controller.updateBarrier)
-                Button("Repair Helper Registration") {
-                    Task {
-                        await model.controller.refreshWhileOff()
-                        await model.controller.stop()
-                        guard model.controller.phase == .off else { return }
-                        do {
-                            try await model.helper.unregister()
-                            model.approveHelper()
-                            await model.controller.refreshWhileOff()
-                        } catch { actionError = error.localizedDescription }
-                    }
-                }.disabled(!model.helper.signed || model.controller.hasSession || model.controller.updateBarrier)
-                if let actionError { Text(actionError).font(.caption.weight(.medium)).foregroundStyle(.primary) }
+                    .disabled(!canAttemptRecovery || !model.helper.enabled)
+                Button("Remove Helper…") { helperChange = .remove }
+                    .disabled(!canManageHelper || model.helper.status == .notRegistered)
+                Button("Repair Helper Registration…") { helperChange = .repair }
+                    .disabled(!canManageHelper)
+            }
+            Section {
+                DisclosureGroup("Before uninstalling LidPilot") {
+                    Text("Keep the lid open. Turn off Agent Tasks and all sessions, then wait for Off. Resolve any recovery warning before continuing.")
+                    Text("Remove any LidPilot hooks and command-line link while the app is installed. Disable Launch at login in General, remove the helper and wait for confirmation. Then quit normally and move LidPilot to the Trash.")
+                    Link("Open the uninstall guide ↗", destination: URL(string: "https://github.com/Marios1111/lidpilot/blob/main/docs/UNINSTALL.md")!)
+                }
             }
         }
     }

@@ -226,7 +226,25 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         Task { await controller.start(mode: mode, duration: duration, policy: policy) }
     }
     func refreshHelper() { helper.refresh(); controller.helperAvailable = closedLidReady }
-    func approveHelper() { guard !isPreview else { return }; helper.register(); refreshHelper() }
+    func approveHelper() {
+        guard !isPreview, helper.signed, controller.canChangeConfiguration else { return }
+        refreshHelper()
+        if helper.status == .requiresApproval { helper.openApproval() }
+        else if !helper.enabled { helper.register(); refreshHelper() }
+    }
+
+    func changeHelper(repair: Bool) async throws {
+        guard !isPreview, helper.signed else {
+            throw RuntimeFailure.unavailable("Use the publisher-signed app to change the helper.")
+        }
+        refreshHelper()
+        try await controller.performHelperChange {
+            defer { refreshHelper() }
+            try await helper.unregister()
+            if repair { helper.register() }
+        }
+        if repair { await controller.refreshWhileOff() }
+    }
     func setLogin(_ enabled: Bool) {
         guard !isPreview else { return }
         do {
