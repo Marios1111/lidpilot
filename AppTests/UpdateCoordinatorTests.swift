@@ -6,6 +6,61 @@ import LidPilotCore
 import LidPilotRuntime
 
 @MainActor final class UpdateCoordinatorTests: XCTestCase {
+    func testWaitingForAgentWorkDefersUpdatesWithoutDisarmingOrRemovingHelper() async throws {
+        let fixture = try makeFixture(build: "100", helperStatus: .enabled)
+        defer { fixture.cleanupDefaults() }
+        let controller = fixture.model.controller
+        try controller.armWorkloads()
+        XCTAssertFalse(fixture.coordinator.canCheck)
+        XCTAssertThrowsError(try fixture.coordinator.authorizeUpdateCheckForTesting(.updatesInBackground))
+        fixture.coordinator.check()
+        _ = await waitUntil { !fixture.coordinator.isBusy || fixture.updater.checkCount > 0 }
+        XCTAssertFalse(controller.updateBarrier)
+        XCTAssertTrue(controller.integrationsArmed)
+        XCTAssertEqual(fixture.helper.unregisterCount, 0)
+        XCTAssertEqual(fixture.updater.checkCount, 0)
+        XCTAssertNil(fixture.defaults.object(forKey: "updatePendingBuild"))
+        await controller.disarmWorkloads()
+        XCTAssertTrue(fixture.coordinator.canCheck)
+        XCTAssertNoThrow(try fixture.coordinator.authorizeUpdateCheckForTesting(.updatesInBackground))
+    }
+
+    func testUpdateCannotWinAdmissionAfterHooksArmOrBeforeOnboarding() async throws {
+        for racingArm in [false, true] {
+            let fixture = try makeFixture(build: "100", helperStatus: .enabled)
+            defer { fixture.cleanupDefaults() }
+            fixture.model.onboardingComplete = racingArm
+            fixture.coordinator.check()
+            if racingArm { try fixture.model.controller.armWorkloads() }
+            _ = await waitUntil { !fixture.coordinator.isBusy || fixture.updater.checkCount > 0 }
+            XCTAssertFalse(fixture.model.controller.updateBarrier)
+            XCTAssertEqual(fixture.model.controller.integrationsArmed, racingArm)
+            XCTAssertEqual(fixture.helper.unregisterCount, 0)
+            XCTAssertEqual(fixture.updater.checkCount, 0)
+        }
+    }
+
+    func testDiscoveryWaitsForVerifiedStateAndDoesNotInterruptPreparedChecks() async throws {
+        let fixture = try makeFixture(build: "100", helperStatus: .enabled)
+        defer { fixture.cleanupDefaults() }
+        let controller = fixture.model.controller
+        controller.helperAvailable = true
+        await controller.refreshWhileOff()
+        XCTAssertEqual(controller.phase, .unverified)
+        XCTAssertThrowsError(try fixture.coordinator.authorizeUpdateCheckForTesting(.updatesInBackground))
+        controller.helperAvailable = false
+        await controller.stop()
+        fixture.coordinator.check()
+        let started = await waitUntil { fixture.updater.checkCount == 1 }
+        XCTAssertTrue(started)
+        XCTAssertNoThrow(try fixture.coordinator.authorizeUpdateCheckForTesting(.updates))
+        XCTAssertThrowsError(try fixture.coordinator.authorizeUpdateCheckForTesting(.updatesInBackground))
+        fixture.coordinator.finishUpdateCycleForTesting(error: nil)
+        await fixture.coordinator.waitForUpdateCycleCleanupForTesting()
+        XCTAssertFalse(controller.updateBarrier)
+        XCTAssertTrue(fixture.helper.enabled)
+    }
+
     func testSecondCheckCannotTearDownPreparedUpdate() async throws {
         let fixture = try makeFixture(build: "100", helperStatus: .enabled)
         defer { fixture.cleanupDefaults() }

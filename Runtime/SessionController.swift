@@ -535,8 +535,12 @@ public enum SessionPhase: String, Codable, Sendable {
         do { try power.sleep() } catch { message = error.localizedDescription }
     }
 
+    public var canBeginUpdate: Bool {
+        !hasSession && !integrationsArmed && !updateBarrier && (phase == .off || phase == .paused)
+    }
+
     public func beginUpdate() async throws {
-        guard !hasSession, phase == .off || phase == .paused, !updateBarrier else {
+        guard canBeginUpdate else {
             throw RuntimeFailure.unavailable("Turn LidPilot Off before installing an update.")
         }
         updateBarrier = true

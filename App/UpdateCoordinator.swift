@@ -66,7 +66,7 @@ extension AppModel: UpdateCoordinatorModel {
     private(set) var configured = false
     private(set) var status = "Updates will be available in publisher-signed releases."
     private var checkAvailable = false
-    var canCheck: Bool { checkAvailable && !isBusy }
+    var canCheck: Bool { checkAvailable && !isBusy && checkBlocker(allowRetry: true) == nil }
     @ObservationIgnored private var capabilityObservation: NSKeyValueObservation?
 
     var isBusy: Bool { preparing || prepared || installationCommitted || cycleCleanupScheduled }
@@ -262,6 +262,19 @@ extension AppModel: UpdateCoordinatorModel {
         standard?.checkForUpdates(nil)
     }
 
+    private func checkBlocker(allowRetry: Bool) -> String? {
+        guard let model, model.updateMethod == .sparkle else { return "Sparkle is not the selected update method." }
+        guard model.onboardingComplete else { return "Finish the welcome screen before checking for updates." }
+        let controller = model.controller
+        if controller.hasSession { return "Turn LidPilot Off before checking for updates." }
+        if controller.integrationsArmed { return "Turn off Agent Tasks before checking for updates." }
+        if controller.canBeginUpdate { return nil }
+        if allowRetry, controller.updateBarrier, defaults.string(forKey: "updatePendingBuild") == build {
+            return nil
+        }
+        return "Finish cleanup or recovery before checking for updates."
+    }
+
     func check() {
         guard let model else { return }
         guard model.updateMethod == .sparkle else {
@@ -271,13 +284,11 @@ extension AppModel: UpdateCoordinatorModel {
         guard configured, !isBusy, updaterCanCheck else { return }
         // Sparkle can show a synchronous error alert after shouldProceed rejects an update.
         // Its modal loop can delay our assertion renewal task until the alert is dismissed.
-        guard !model.controller.hasSession else {
-            status = "Turn LidPilot Off before checking for updates."
-            return
-        }
+        if let blocker = checkBlocker(allowRetry: true) { status = blocker; return }
         preparing = true
         Task { @MainActor in
             defer { preparing = false }
+            if let blocker = checkBlocker(allowRetry: true) { status = blocker; return }
             if model.controller.updateBarrier {
                 // Only an interrupted installation from this build may be retried.
                 guard defaults.string(forKey: "updatePendingBuild") == build else { return }
@@ -298,6 +309,11 @@ extension AppModel: UpdateCoordinatorModel {
                 defaults.set(build, forKey: "updatePendingBuild")
                 try await helper.unregister()
                 model.refreshHelper()
+                guard model.updateMethod == .sparkle, model.onboardingComplete, model.controller.updateBarrier,
+                      !model.controller.hasSession, !model.controller.integrationsArmed,
+                      helper.status == .notRegistered || helper.status == .notFound else {
+                    throw RuntimeFailure.unavailable("Update preparation was interrupted. Try again when LidPilot is off.")
+                }
                 guard lidIsOpen() else {
                     throw RuntimeFailure.unavailable("Keep the lid open to update LidPilot.")
                 }
@@ -316,16 +332,9 @@ extension AppModel: UpdateCoordinatorModel {
     }
 
     private func authorizeUpdateCheck(_ updateCheck: SPUUpdateCheck) throws {
-        guard model?.updateMethod == .sparkle else {
-            refreshCheckAvailability()
-            throw updateError("Sparkle is not the selected update method.")
-        }
-        guard model?.onboardingComplete == true else {
-            throw updateError("Finish the welcome screen before checking for updates.")
-        }
-        guard model?.controller.hasSession == false else {
-            throw updateError("Turn LidPilot Off before checking for updates.")
-        }
+        // Only our prepared manual check can enter Sparkle while the barrier is up.
+        let preparedCheck = updateCheck == .updates && prepared && !installationCommitted && !cycleCleanupScheduled
+        if let blocker = checkBlocker(allowRetry: preparedCheck) { throw updateError(blocker) }
     }
 
     func updater(_ updater: SPUUpdater, shouldProceedWithUpdate updateItem: SUAppcastItem, updateCheck: SPUUpdateCheck) throws {
