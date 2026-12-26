@@ -8,7 +8,9 @@ require "xcodeproj"
 
 # Exercise the same project graph used by --check without changing a checkout,
 # a user's workspace settings or the signed artifacts.
-Dir.mktmpdir("lidpilot-project-check-") do |root|
+Dir.mktmpdir("lidpilot-project-check-") do |dir|
+  # A release checkout can include both Unicode and literal glob characters.
+  root = File.join(dir, "LidPilot [candidate] π")
   %w[App AppTests CLI Helper Config Version.xcconfig scripts/generate-project.rb
      LidPilot.xcodeproj/project.pbxproj LidPilot.xcodeproj/xcshareddata/xcschemes/LidPilot.xcscheme
      LidPilot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved].each do |path|
@@ -16,11 +18,14 @@ Dir.mktmpdir("lidpilot-project-check-") do |root|
     FileUtils.mkdir_p(File.dirname(dest))
     FileUtils.cp_r(path, dest)
   end
+  generate = lambda do |*arguments|
+    Open3.capture2e({ "LC_ALL" => "C" }, RbConfig.ruby, "scripts/generate-project.rb", *arguments, chdir: root)
+  end
   project = Xcodeproj::Project.open(File.join(root, "LidPilot.xcodeproj"))
   app = project.targets.find { |target| target.name == "LidPilot" }
   check = lambda do |failure = nil|
     project.save
-    log, result = Open3.capture2e(RbConfig.ruby, "scripts/generate-project.rb", "--check", chdir: root)
+    log, result = generate.call("--check")
     if failure
       raise "expected rejection (#{failure}), got #{log}" unless !result.success? && log.include?(failure)
     else
@@ -48,5 +53,10 @@ Dir.mktmpdir("lidpilot-project-check-") do |root|
   release = app.build_configurations.find { |config| config.name == "Release" }
   release.build_settings["LIDPILOT_HELPER_IDENTIFIER"] = "com.lidpilot.app.dev.helper"
   check.call("Release app/helper identity settings disagree")
+
+  log, result = generate.call
+  raise "could not regenerate project: #{log}" unless result.success?
+  log, result = generate.call("--check")
+  raise "regenerated project was rejected: #{log}" unless result.success?
 end
 puts "project validation fixtures passed"

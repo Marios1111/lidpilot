@@ -6,15 +6,18 @@
 # discovered at generation time, while package and release configuration is
 # kept explicit below.
 
+# Xcodeproj expands source paths internally. A non-interactive C locale can
+# otherwise make Ruby treat valid macOS checkout names as invalid US-ASCII.
+Encoding.default_external = Encoding::UTF_8 if Encoding.default_external == Encoding::US_ASCII
+
 require "fileutils"
 require "json"
 require "pathname"
 require "tmpdir"
 require "xcodeproj"
 
-ROOT = Pathname(__dir__).parent
-PROJECT_PATH = ROOT.join("LidPilot.xcodeproj")
-PROJECT_RELATIVE_PATH = Pathname("LidPilot.xcodeproj")
+ROOT = File.dirname(__dir__)
+PROJECT_PATH = Pathname("LidPilot.xcodeproj")
 APP_IDENTIFIER = "com.lidpilot.app"
 HELPER_IDENTIFIER = "com.lidpilot.app.helper"
 DEVELOPMENT_APP_IDENTIFIER = "com.lidpilot.app.dev"
@@ -52,12 +55,9 @@ SPARKLE_VERSION = "2.11.1"
 SPARKLE_REVISION = "7653e0fd5fedeac1951de8059ca891396f8b808c"
 
 def relative_files(relative_dir, extension)
-  directory = ROOT.join(relative_dir)
-  return [] unless directory.directory?
-
-  Dir.glob(directory.join("**", "*#{extension}").to_s).select { |path| File.file?(path) }
-     .map { |path| Pathname(path).relative_path_from(ROOT).to_s }
-     .sort
+  # Both entry points run in ROOT. Keep the checkout path out of the glob
+  # and out of Ruby 2.6's locale-sensitive Pathname normalization.
+  Dir.glob(File.join(relative_dir, "**", "*#{extension}")).select { |path| File.file?(path) }.sort
 end
 
 def add_group_files(project, target, name, path, extension)
@@ -240,7 +240,7 @@ def project_invariants(project)
       raise "developer update feed defaults must be empty" unless
         config.build_settings["SUFeedURL"].to_s.empty? && config.build_settings["SUPublicEDKey"].to_s.empty?
     end
-    template = ROOT.join(identity.fetch("daemon_template"))
+    template = Pathname(identity.fetch("daemon_template"))
     raise "LaunchDaemon template missing: #{template}" unless template.file?
     contents = File.read(template)
     raise "LaunchDaemon template label is wrong: #{template}" unless contents.include?("<string>#{identity.fetch("helper")}</string>")
@@ -325,7 +325,7 @@ def daemon_embedding_script
 end
 
 def generate
-  project = Xcodeproj::Project.new(PROJECT_RELATIVE_PATH.to_s)
+  project = Xcodeproj::Project.new(PROJECT_PATH.to_s)
   project.root_object.attributes["LastUpgradeCheck"] = "2700"
   project.root_object.development_region = "en"
   project.root_object.known_regions = ["en", "Base"]
@@ -441,11 +441,11 @@ def generate
   scheme.add_build_target(helper)
   scheme.add_build_target(cli)
   PROJECT_PATH.mkpath
-  scheme.save_as(PROJECT_RELATIVE_PATH.to_s, "LidPilot", true)
+  scheme.save_as(PROJECT_PATH.to_s, "LidPilot", true)
 
   project_invariants(project)
   project.save
-  puts "generated #{PROJECT_PATH}"
+  puts "generated #{File.join(ROOT, PROJECT_PATH.to_s)}"
 end
 
 def check
@@ -503,7 +503,7 @@ def check
     "Version.xcconfig"
   ]
   config_inputs.each do |path|
-    raise "missing project input: #{path}" unless ROOT.join(path).file?
+    raise "missing project input: #{path}" unless File.file?(path)
   end
   raise "hostless app test target unexpectedly has a test host" if pbx.include?("TEST_HOST =") || pbx.include?("BUNDLE_LOADER =")
   scheme = PROJECT_PATH.join("xcshareddata/xcschemes/LidPilot.xcscheme")
@@ -512,7 +512,7 @@ def check
   puts "project configuration is valid"
 end
 
-Dir.chdir(ROOT.to_s) do
+Dir.chdir(ROOT) do
   if ARGV == ["--check"]
     check
   elsif ARGV.empty?
