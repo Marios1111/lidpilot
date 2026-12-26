@@ -12,7 +12,7 @@
   safety and recovery tests exercised the revised paths. See
   [performance](docs/validation/2026-12-26-performance.md) and
   [distribution](docs/validation/2026-12-26-distribution.md) for limits.
-- Approved locally only. Pin Sparkle 2.11.1, forbid package updates, verify
+- Pin Sparkle 2.11.1, forbid package updates, verify
   new feed IDs and defer strict client enforcement until a matching feed
   ships. A mandatory block disarms Agent Tasks while retaining safe separate
   screen holds. Unsafe active policies release all holds.
@@ -24,17 +24,24 @@
   Delayed sibling starts require the live, applied parent and an
   uninterrupted turn (`5af2cae`). Six batches of eight parallel children
   all started, worked and finished in the private CLI fixture.
-- Through `b968771e0fc82fde9fdb3af272c8d32136250106` plus this change,
-  24 unchanged renewals retain one diagnostic pair instead of 25.
+- At `a30c845`, 24 unchanged renewals retain one diagnostic pair instead of 25.
   The isolated CLI test verified the 24 generations and active lease.
   All 31 hostless and 76 focused runtime tests passed. The file-backed
   trial in `bench/renewal` used disposable histories of 0, 80 and 2,000 rows.
-- The website uses the selected mixed sans and italic serif heading.
-  Finish the motion review, clean integrated build and gate review. One
-  earlier timed CLI settle check failed under load, then passed in isolation.
-  An AX launch had no preview windows. Keep these observations separate
-  from the socket-only checks. Signed candidate and opt-in physical checks
-  remain outstanding. Review the storyboard before producing the new film.
+- The site uses the selected mixed sans and italic serif heading.
+  At `aa7e9673b20113afd722c83146d0e0e5e0221187`, confirmed clipboard
+  writes animate to Copied. Eight Chromium layouts covered simulated
+  permission denial, interruption, slow image loads and reduced motion.
+  The earlier 3.3-second CLI settle check failed once under load and then
+  passed in isolation. Two builds briefly had no AX preview windows.
+  Normal launch, accessible transitions and all 48 children passed on retest.
+- Private 2.0.5 RC1 build 25 signing and notarization are authorized.
+  The published build remains 24. Stable build 26 and Homebrew publication
+  depend on acceptance. Do not install, disturb live work, touch power
+  settings or start any physical test without the owner's attended go-ahead.
+  The owner will handle the Homebrew upgrade. Complete the integrated checks
+  and signed package verification, then record the remaining hardware gates.
+  Obtain storyboard and picture approval before the respective media steps.
 - Local evidence is in `/private/tmp/lidpilot-audit-20261226`. The
   `final-src` archive began at the 274-file checklist checkpoint and now
   contains overlays for the three approved changes. On resumption diff
