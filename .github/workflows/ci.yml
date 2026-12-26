@@ -17,9 +17,11 @@ jobs:
       DEVELOPMENT_TEAM: ''
       LIDPILOT_SKIP_HARDWARE_TESTS: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout v6
+        with:
+          persist-credentials: false
       - name: Select Xcode
-        uses: maxim-lobanov/setup-xcode@v1
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
           xcode-version: latest-stable
       - name: Validate project generator and configuration
