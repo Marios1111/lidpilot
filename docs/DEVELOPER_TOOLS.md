@@ -1,7 +1,7 @@
 # Developer tools and workload sessions
 
-**LidPilot 2.0.0** includes the blueprint's V1.1 conveniences and V2 workload
-sessions.
+**LidPilot 2** supports manual sessions, supervised commands and opt-in
+agent events.
 V2.1 rules/schedules and V2.2 Shortcuts/URL automation are separate roadmap work.
 
 ## Enable the CLI
@@ -82,13 +82,13 @@ agent versions or the desktop app expose the same payloads.
 
 ### Set up from the app (recommended)
 
-1. Open the menu bar's **Agent Tasks → Set Up…**. This opens the dedicated
+1. Choose **Set Up Agent Tasks…** or **Manage Agent Tasks…** in the menu bar panel. This opens the dedicated
    **Settings → Agent Tasks** page directly.
 2. Click **Connect Codex**. LidPilot adds its handlers to `~/.codex/hooks.json`
    and enables the existing same-user local control connection. No `PATH`, shell
    profile, CLI symlink, agent permission, or trust setting is changed. Existing
-   hooks are preserved. For a custom `CODEX_HOME`, choose its folder under
-   **Configuration & compatibility** before connecting. A manual session lets
+   hooks are preserved. For a custom `CODEX_HOME`, use **Choose Folder…** in
+   the Codex row before connecting. A manual session lets
    you choose the folder. Finish sessions and turn off Agent Tasks before
    editing hooks. Wait for any update to finish.
 
@@ -117,14 +117,16 @@ are not monitored by the local connection.
 **Remove Connection** removes only LidPilot's marked handlers. **Repair
 Connection** points them at the current app location and version. Both require
 LidPilot to be Off. If local control was disabled separately, **Enable Local
-Connection** restores it without rewriting hooks. Unreadable or partial
+Connection** restores it without rewriting hooks. If the listener failed to
+open, close any other copy of LidPilot after its sessions finish. Choose
+**Retry Local Connection** to reconnect using the existing hooks. Unreadable or partial
 configurations are reported instead of being called connected. Use **Refresh**
 after external edits. The app never automatically approves provider hooks.
 
 The agent switch releases only agent requests; the main **Turn Off All Requests**
 button also ends manual and command sessions. **Show Agent Tasks in the menu bar**
 can hide the controls while off; enabled monitoring always stays visible.
-Claude Code setup uses the same page under its disclosure row.
+Claude Code setup uses the Claude Code row on the same page.
 
 ### Command-line setup (optional)
 
@@ -143,8 +145,10 @@ Provider trust review or an administrator disabling hooks can prevent delivery;
 LidPilot does not change those policies. Restart the agent after editing hooks
 when that version requires it.
 
-The installer adds marked command handlers, preserves unrelated JSON keys and
-existing handlers, and refuses unsafe paths or concurrent file changes. It does
+The installer adds marked command handlers and preserves unrelated JSON keys and
+existing handlers. It checks paths and file identity and serializes LidPilot
+edits to the same folder. Close other editors before saving. External tools can
+ignore the advisory lock and race the final replacement. The installer does
 not arm hooks, start an agent, edit TOML, or install a shell startup script.
 Remove just LidPilot's handlers with the matching command:
 
@@ -183,10 +187,11 @@ are independent. Waiting and missing events never imply successful completion.
 Optional notifications distinguish confirmed command exit from an agent turn
 ending and mention remaining requests or unverified cleanup.
 
-Turn Off, mandatory safety, sleep/session change, and quitting release requests;
-hooks require explicit re-arming after Stop or a safety pause. Launch and updates
-always start Off with hooks disarmed. Disarming hooks alone preserves manual and
-supervised-command requests. At most 128 task records and 512 remembered task
+Turn Off, an unsafe active policy, sleep/session change and quitting release
+requests. If a new or resumed agent task fails a safety check, monitoring
+switches off. A separate manual session or supervised command can continue
+while its own policy remains safe. Re-arm only after resolving the warning.
+Launch and updates always start Off with hooks disarmed. At most 128 task records and 512 remembered task
 identities are admitted per active period; capacity exhaustion asks for Stop and
 explicit re-arm instead of evicting active work.
 
@@ -199,12 +204,13 @@ Actions open the panel, toggle Start/Turn Off, or choose a mode through the same
 coordinator.
 
 Settings → Diagnostics shows the last confirmed operation, observation time and
-next recovery step. Copy Status is local; report export is explicitly requested
-and never uploaded.
+next recovery step. Copy Status and export stay local. Review opaque workload
+identifiers, timestamps and power state before sharing a report.
 
 Settings → Updates selects **In-app (Sparkle)**, **Homebrew**, or **Manual**.
 Homebrew path/receipt detection is a hint and can be overridden. Homebrew/manual
 ownership disables Sparkle checks and installation; choosing Sparkle restores
-its saved check preference. End sessions before an external Homebrew upgrade:
-the app cannot veto another process replacing its bundle. See [verification](VERIFICATION.md) for signed-helper, deadline, crash cleanup
+its saved check preference. Follow the [Homebrew cleanup procedure](HOMEBREW.md#required-cleanup-before-homebrew-removal-or-replacement)
+before an external upgrade. The app cannot veto another process replacing its
+bundle. See [verification](VERIFICATION.md) for signed-helper, deadline, crash cleanup
 and upgrade evidence.

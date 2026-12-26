@@ -37,12 +37,8 @@ Install with the project’s Homebrew tap:
 brew install --cask Marios1111/tap/lidpilot
 ```
 
-Prefer the short command? Add the tap once:
-
-```sh
-brew tap Marios1111/tap
-brew install --cask lidpilot
-```
+Use the full name to trust only the LidPilot cask. Review it in the
+project tap before installing.
 
 [Homebrew tap](https://github.com/Marios1111/homebrew-tap) ·
 [Setup and required cleanup](docs/HOMEBREW.md)
@@ -76,9 +72,11 @@ to end a session, or **Stop & Sleep** to verify cleanup before requesting sleep.
 - Optional session-end and safety notifications.
 - Launch at login, always Off. Signed Sparkle updates check while Off.
 
-No account, cloud service, analytics SDK, or access to your task contents.
-Opt-in command supervision uses process exits; agent adapters use limited lifecycle
-events. LidPilot never reads prompts or transcripts to infer completion.
+No account or analytics SDK. Command supervision uses process exits. The
+optional local hook reads an agent event and discards prompts, tool arguments
+and transcript paths before it sends lifecycle details to LidPilot. It never
+opens transcripts. Connecting hooks enables control by other local programs
+running as your Mac user.
 
 ## Know the boundaries
 
@@ -109,10 +107,11 @@ In-app installation verifies cleanup and requires an open lid; updates start Off
 
 Before removing or externally replacing LidPilot:
 
-1. Turn it Off and wait for confirmed cleanup.
-2. Disable **Launch at login** in Settings.
-3. Choose **Remove Helper…** in **Helper & Recovery** and wait for removal.
-4. Quit LidPilot, then remove or replace the app.
+1. Keep the lid open, turn off Agent Tasks and all sessions, and wait for confirmed cleanup.
+2. For an uninstall, [remove your LidPilot hooks and CLI link](docs/DEVELOPER_TOOLS.md) while the app is installed. Keep them for upgrades.
+3. Disable **Launch at login** in Settings.
+4. If the helper is registered, choose **Remove Helper…** in **Helper & Recovery** and wait for removal.
+5. Quit LidPilot, then remove or replace the app.
 
 This also applies before Homebrew uninstall, reinstall, or an upgrade that
 replaces the app. Resolve recovery warnings first. See [Uninstall](docs/UNINSTALL.md),

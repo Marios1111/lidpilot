@@ -20,8 +20,10 @@ The normal verification entry points are:
 ./scripts/build.sh Debug
 ./scripts/build.sh Release
 ./scripts/test.sh
+./scripts/test-app.sh
 ./scripts/verify.sh
 ./scripts/smoke-ui.sh
+python3 scripts/smoke-cli.py --sustained-hooks
 ```
 
 Local Debug and Release builds are intentionally ad hoc and do not make the privileged helper available. Distribution builds set `LIDPILOT_SIGNED_BUILD=1` and require a real `DEVELOPMENT_TEAM` and Developer ID identity; do not replace them with guessed or development values. The release
@@ -47,8 +49,10 @@ workflow is documented in [`docs/RELEASING.md`](docs/RELEASING.md).
 - Keep user-requested Stop and mandatory safety ahead of Start, renewal, and
   any future automation. A late callback must not revive a newer generation.
 - Keep unknown and stale safety observations distinct from false values.
-- Do not add analytics, cloud accounts, AI-agent detection, CLI control,
-  remote control, Shortcuts, widgets, or process automation to V1.
+- Keep CLI control opt-in and limited to the current user. Agent Tasks
+  accepts explicit lifecycle events, with separate approval for hooks.
+  Preserve unrelated configuration, manual sessions and per-task deadlines.
+  See [Developer tools](docs/DEVELOPER_TOOLS.md) for the V2 contracts.
 
 ## Safe test discipline
 
@@ -75,7 +79,7 @@ Mac to make a test appear successful.
 
 1. Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and the relevant safety
    and recovery contract before changing a boundary.
-2. Make the smallest change that satisfies the current V1 requirement. Avoid
+2. Make the smallest change that satisfies the current requirement. Avoid
    new dependencies and compatibility layers without a concrete requirement.
 3. Add focused tests for a changed behavior or a realistic failure. Prefer a
    virtual clock, mock sampler, mock assertion controller, and mock helper.
@@ -98,6 +102,6 @@ and the checks that cover it. Security-sensitive changes to XPC authentication,
 the helper, the journal, update replacement, or ownership recovery need a
 focused review. See [`SECURITY.md`](SECURITY.md) for private reporting.
 
-The project is currently unreleased. Do not publish artifacts, create a public
+Do not publish artifacts, create a public
 release, change production state, send external communications, or use signing
 credentials as part of an ordinary contribution.

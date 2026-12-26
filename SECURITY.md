@@ -6,18 +6,18 @@ capable than a general root command runner. Treat any path that could make an
 unowned helper mutate power policy, bypass peer authentication, or conceal
 failed restoration as high priority.
 
-LidPilot is currently in release-candidate validation. Report vulnerabilities
+Report vulnerabilities in published builds or development versions
 privately using [GitHub private reporting](https://github.com/Marios1111/lidpilot/security/advisories/new).
-Private reporting is enabled for the public repository. Do not disclose an
-unverified security issue in a public issue tracker.
+Do not disclose an unverified security issue in a public issue tracker.
 
 ## Boundary and invariants
 
 - The menu-bar app owns user intent, deadlines, generation changes, status, and
   app-scoped IOPM assertions. It does not write the global closed-lid flag.
-- The XPC service accepts bounded, typed `WireRequest` values only: inspect,
-  acquire, renew, release, and explicit recover. Payloads are capped at 16 KiB
-  and include a protocol version, session UUID, nonzero generation, and a
+- The XPC service accepts six typed `WireRequest` operations. They inspect
+  state, acquire, renew, replace or release a lease, or run explicit recovery.
+  Payloads are capped at 16 KiB and include a protocol version,
+  session UUID, nonzero generation, and a
   validated deadline/policy where required.
 - The helper authenticates the application with a code-signing requirement
   containing the expected application identifier and ten-character signing
@@ -52,6 +52,15 @@ before storage/export. They do not intentionally store names, contact data,
 prompts, transcripts, workload files, or health information. LidPilot has no
 analytics SDK or AI-agent detector.
 
+Connecting an agent enables a same-user control socket. Any program running
+as that user can request sessions and status while local control is enabled.
+The app validates these requests and retains authority over safety checks.
+Only the separate, authenticated helper can change the global override.
+The hook command reads bounded provider input locally. It discards prompts,
+tool arguments and transcript paths before it sends an event to the app.
+Status and exported reports can include opaque task and session identifiers.
+Review them before sharing. See [Developer tools](docs/DEVELOPER_TOOLS.md).
+
 ## Reporting a vulnerability
 
 For a private report, include the app/build identifier, macOS version and
@@ -69,5 +78,4 @@ mock or an explicitly approved hardware test following
 Maintainers should acknowledge receipt privately, reproduce in a disposable
 environment, identify whether the issue is source-reproduced or hardware-only,
 and coordinate a release only after the relevant signing, recovery, and
-hardware gates pass. No severity or response-time promise is made for this
-unreleased snapshot.
+hardware gates pass. The project makes no severity or response-time promise.
