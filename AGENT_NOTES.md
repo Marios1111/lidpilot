@@ -1,9 +1,37 @@
 # LidPilot continuity
 
-## 2026-12-29 — Resumed after the checkpoint
+## 2026-12-29 — Paused again at the owner's request
+
+Wait for the owner to resume. No audit jobs are running. The last code
+commit is `a8878a5c4d27d0b8a9a158588e98ba5773d28353` on local `dev`.
+The checkpoint commit only updates records and corrects two rounding
+errors in the performance tables. The existing `.gitignore` edit remains
+separate. No signing, notarization submission, installation, power change,
+push, merge, tag or publication occurred in this pass.
+
+- The independent checker matched all 277 checklist entries at `5c650bd`.
+  The new runtime and regression diff was read separately. Update the
+  coverage ranges at the eventual candidate revision. Eight focused
+  tests in two suites passed on the exact `a8878a5` runtime and test files.
+  The clean build, 31 app tests and 55 native states below predate that fix.
+- The restored site passed 80 offline browser checks across 16 production
+  and five preview widths. The preview defaults to simulated Success.
+  Verified copies of the website preview, native index, proposed copy
+  patch, evidence cross-check, red/green logs and package checker are in
+  `../Deliverables/LidPilot-Engineering-Audit-20261229`. The two
+  optional Agent Tasks copy refinements have not been applied.
+- On resumption verify HEAD, disk, host load and changes since this point.
+  Start a fresh isolated clone at the chosen new revision. The retained
+  `rc25/source` still points at `5c650bd`. Run the full integrated
+  Swift and Xcode checks, mock UI and synthetic CLI tests, then renew
+  private RC preflight. Existing identity, public key, Apple access and
+  the old build 24 ticket checked out. No candidate archive exists.
+  Use the repository release driver with the private RC consent flag
+  only. The earlier temporary stage driver is gone. Hardware acceptance,
+  final audit, storyboard, picture, ElevenLabs and site film remain pending.
 
 - The checkout moved under `coding mac/side projects/LidPilot/LidPilot`.
-  The earlier temporary folder and sibling deliverables are absent.
+  The December 26 temporary folder and its old sibling deliverables are absent.
   Keep the signed artifacts in ignored `release-private` and the audit
   handoff under the current parent project. The new private scratch
   directory is `/private/tmp/lidpilot-audit-20261229`.

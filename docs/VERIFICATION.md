@@ -1,5 +1,15 @@
 # LidPilot verification
 
+## Private RC1 follow-up · paused December 29, 2026
+
+At `5c650bd`, the clean Debug build, 31 app tests and 55 mock previews
+passed on macOS 27.4. A delayed child then reproduced an unwanted hold
+while its parent awaited the helper. The correction at `a8878a5` passed
+eight focused tests in two suites, including both new interleavings.
+Rebuild and retest the integrated candidate before signing. Build 25
+has not been submitted to Apple. Public distribution remains at build 24.
+See the [paused handoff](../AGENT_NOTES.md) for the next gates.
+
 ## Private 2.0.5 RC1 build 25 · paused December 27, 2026
 
 Local source `5c650bd1aaa7e7344500117c807e938a7669a898` passed the

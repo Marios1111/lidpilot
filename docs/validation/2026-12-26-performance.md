@@ -84,7 +84,7 @@ must preserve its necessary delimiter or update the fast path.
 | Seed entries | Operation | Original median / p95 | Changed median / p95 |
 | ---: | --- | ---: | ---: |
 | 80 | Open | 2.987 / 3.727 ms | 0.484 / 0.602 ms |
-| 2,000 | Open | 65.266 / 83.480 ms | 7.622 / 8.441 ms |
+| 2,000 | Open | 65.266 / 83.480 ms | 7.621 / 8.441 ms |
 | 2,000 | Refresh | 0.103 / 0.266 ms | 0.095 / 0.141 ms |
 | 2,000 | Append and persist | 8.073 / 9.990 ms | 7.458 / 8.582 ms |
 
@@ -144,7 +144,7 @@ candidate changes such as CLI linking, so it represents the combined build.
 
 | Per-window measurement | Original A / B | Candidate A / B |
 | --- | ---: | ---: |
-| App CPU | 0.795 / 0.815% | 0.164 / 0.164% |
+| App CPU | 0.795 / 0.815% | 0.163 / 0.164% |
 | App interrupt wakeups per second | 4.33 / 5.33 | 4.25 / 4.16 |
 | App mean physical MiB | 43.55 / 43.34 | 43.95 / 43.44 |
 | App energy, million nJ | 251.93 / 258.46 | 43.95 / 44.13 |
