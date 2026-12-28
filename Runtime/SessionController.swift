@@ -230,6 +230,9 @@ public enum SessionPhase: String, Codable, Sendable {
             guard phase == .active, let record, record.isHolding(at: clock.now()) else {
                 throw RuntimeFailure.unavailable("The workload's protection was not confirmed. It may have been stopped or expired.")
             }
+            if record.lastEventID == event.eventID, record.sequence == event.sequence {
+                hookRouter.confirmParent(record)
+            }
         }
         if event.state == .finished || event.state == .failed {
             let text = event.source == .command

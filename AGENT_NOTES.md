@@ -1,9 +1,29 @@
 # LidPilot continuity
 
-## 2026-12-27 — Paused at the owner's request
+## 2026-12-29 — Resumed after the checkpoint
 
-Resume only on the owner's next instruction. No job is running. Tested
-revision `5c650bd1aaa7e7344500117c807e938a7669a898` on local `dev` contains
+- The checkout moved under `coding mac/side projects/LidPilot/LidPilot`.
+  The earlier temporary folder and sibling deliverables are absent.
+  Keep the signed artifacts in ignored `release-private` and the audit
+  handoff under the current parent project. The new private scratch
+  directory is `/private/tmp/lidpilot-audit-20261229`.
+- `6182fc4` still matched local dev on resumption. All 277 paths and
+  ranges checked against `5c650bd`. On macOS 27.4, 31 hostless app
+  tests and all 55 native mock captures passed at that revision.
+- The new pending-parent test failed three checks before the correction.
+  A late sibling kept an unconfirmed lease alive after the parent and
+  known child stopped. Confirmation now follows successful activation
+  of the exact parent event. Both new interleavings passed, including
+  a live parent with an unrelated timer still starting. Run the clean
+  integrated tests before submitting any private candidate.
+- Existing permissions are unchanged. Only the private 2.0.5 RC1
+  build 25 signing and notarization are ready to proceed after verification.
+  Keep build 26 for stable acceptance. Wait for specific attendance and
+  approval before replacing the app or touching sleep or lid behavior.
+
+## 2026-12-27 — Earlier checkpoint
+
+Tested revision `5c650bd1aaa7e7344500117c807e938a7669a898` on local `dev` contains
 the app, website and RC settings. The checkpoint commit adds documentation
 and results only. Preserve the unrelated `.gitignore` edit. No push, merge,
 tag, publication, installation, sleep change or attended test.

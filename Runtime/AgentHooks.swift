@@ -79,7 +79,7 @@ public struct HookRouter: Sendable {
         var latest: Date = .distantPast
         var sessionBoundary: Date = .distantPast
         var lastInterruption: Date = .distantPast
-        var latestByTarget: [Target: (date: Date, sequence: UInt64)] = [:]
+        var latestByTarget: [Target: (date: Date, sequence: UInt64, parentConfirmed: Bool)] = [:]
         var nonces = Set<String>()
         var invocations = Set<Invocation>()
 
@@ -99,6 +99,16 @@ public struct HookRouter: Sendable {
     private var sessions: [String: Session] = [:]
     public init() {}
     public mutating func reset() { sessions.removeAll() }
+
+    /// A registry entry is provisional while the helper is acquiring a lease.
+    /// Confirm only its current sequence, never a later stop or a new turn.
+    mutating func confirmParent(_ record: WorkloadRecord) {
+        guard record.source != .command, record.taskID == nil, record.state == .working else { return }
+        let key = record.source.rawValue + ":" + record.sessionID
+        let target = Target(turn: record.turnID, task: nil)
+        guard sessions[key]?.latestByTarget[target]?.sequence == record.sequence else { return }
+        sessions[key]?.latestByTarget[target]?.parentConfirmed = true
+    }
 
     public mutating func events(for signal: HookSignal, workloads: [WorkloadRecord] = [], now: Date = Date()) throws -> [WorkloadEvent] {
         try events(for: signal, workloads: workloads, now: now, clock: nil)
@@ -149,7 +159,7 @@ public struct HookRouter: Sendable {
                   signal.capturedAt > session.lastInterruption,
                   session.latestByTarget[Target(turn: turn, task: child)] == nil,
                   let parent = session.latestByTarget[Target(turn: turn, task: nil)],
-                  parent.date >= session.sessionBoundary, parent.date <= signal.capturedAt,
+                  parent.parentConfirmed, parent.date >= session.sessionBoundary, parent.date <= signal.capturedAt,
                   workloads.contains(where: {
                       $0.source == signal.source && $0.sessionID == signal.sessionID &&
                       $0.turnID == turn && $0.taskID == nil && $0.sequence == parent.sequence &&
@@ -195,7 +205,7 @@ public struct HookRouter: Sendable {
                     guard let previous = session.latestByTarget[target], signal.capturedAt >= previous.date else { return nil }
                 }
                 session.sequence = max(session.sequence, record.sequence) + 1
-                session.latestByTarget[target] = (signal.capturedAt, session.sequence)
+                session.latestByTarget[target] = (signal.capturedAt, session.sequence, false)
                 return WorkloadEvent(eventID: UUID().uuidString, source: signal.source, adapterVersion: signal.adapterVersion,
                     sessionID: signal.sessionID, turnID: record.turnID, taskID: record.taskID,
                     sequence: session.sequence, timestamp: signal.capturedAt, state: .unknown, exitCode: nil)
@@ -211,7 +221,7 @@ public struct HookRouter: Sendable {
            ["Stop", "StopFailure", "PermissionRequest", "Notification"].contains(signal.eventName) { return [] }
         guard let turn = correlatedTurn ?? session.turn else { return [] }
         session.sequence += 1
-        session.latestByTarget[Target(turn: turn, task: signal.taskID)] = (signal.capturedAt, session.sequence)
+        session.latestByTarget[Target(turn: turn, task: signal.taskID)] = (signal.capturedAt, session.sequence, false)
         return [WorkloadEvent(eventID: signal.nonce, source: signal.source, adapterVersion: signal.adapterVersion,
             sessionID: signal.sessionID, turnID: turn,
             taskID: signal.taskID,

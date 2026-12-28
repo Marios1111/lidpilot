@@ -173,7 +173,9 @@ active subtask. Session disconnect/cancel is unknown, never success.
 
 Parallel child hooks can arrive out of order. LidPilot can accept a delayed
 first start if it names both the child and turn, the matching parent is still
-working under a live hold, and no wait, stop or cancellation intervened.
+working under a confirmed live hold, and no wait, stop or cancellation intervened.
+Until the parent’s first activation succeeds, a late child cannot extend that
+request. An unrelated timer change preserves an already confirmed parent.
 Missing or ambiguous events do not prove that a new child is working.
 The usual admission checks, replay limits and original parent deadline apply.
 

@@ -40,6 +40,69 @@ import LidPilotCore
         #expect(try copy.events(for: signal(512), now: now).isEmpty)
     }
 
+    @Test(arguments: [false, true])
+    func delayedChildRequiresConfirmedParentDuringAcquisition(parentActive: Bool) async throws {
+        let (c, p, a, transport) = setup()
+        try c.armWorkloads()
+        let now = p.now().wallDate
+        func send(_ name: String, _ seconds: Double, task: String? = nil) async throws {
+            let signal = HookSignal(source: .codex, adapterVersion: "0.154.0", eventName: name,
+                                    sessionID: "session", turnID: "turn", taskID: task,
+                                    capturedAt: now.addingTimeInterval(seconds))
+            try await c.handleHook(signal, mode: parentActive ? .display : .closed,
+                                   policy: SafetyPolicy(), options: WorkloadOptions())
+        }
+        func waitUntil(_ ready: () -> Bool) async throws {
+            let limit = ContinuousClock.now.advanced(by: .seconds(3))
+            while !ready() && ContinuousClock.now < limit { await Task.yield() }
+            try #require(ready())
+        }
+
+        // Hold the first helper reply. In the second case the parent is
+        // already protected and the helper is for an independent timer.
+        if parentActive { try await send("UserPromptSubmit", -5) }
+        transport.delayAcquire = true
+        defer { transport.gate?.resume(); transport.gate = nil }
+        let pending = Task {
+            if parentActive { await c.start(mode: .closed, duration: .seconds(600), policy: SafetyPolicy()) }
+            else { try await send("UserPromptSubmit", -5) }
+        }
+        try await waitUntil { transport.gate != nil }
+        let first = Task { try await send("SubagentStart", -1, task: "first") }
+        try await waitUntil { c.workloads.records.contains { $0.taskID == "first" } }
+        #expect(c.phase == .starting && c.protectedWorkloads.isEmpty)
+        var returned = false
+        let late = Task {
+            defer { returned = true }
+            try await send("SubagentStart", -3, task: "late")
+        }
+        try await waitUntil { returned || c.workloads.records.contains { $0.taskID == "late" } }
+        let stop = Task { try await send("Stop", 0) }
+        try await waitUntil { c.workloads.records.first?.state == .idle }
+        let finish = Task { try await send("SubagentStop", 0, task: "first") }
+        try await waitUntil { c.workloads.records.contains { $0.taskID == "first" && $0.state == .finished } }
+        transport.delayAcquire = false
+        transport.gate?.resume()
+        transport.gate = nil
+        _ = await pending.result
+        _ = await first.result
+        try await late.value
+        try await stop.value
+        try await finish.value
+        p.time += 4
+        await c.reconcile()
+        if parentActive {
+            #expect(c.protectedWorkloads.map(\.taskID) == ["late"])
+            #expect(c.manualMode == .closed && p.flag == .on)
+        } else {
+            #expect(!c.workloads.records.contains { $0.taskID == "late" })
+            #expect(c.phase == .off && c.protectedWorkloads.isEmpty)
+            #expect(a.state == .off && p.flag == .off && p.record == nil)
+        }
+        await c.stop()
+        #expect(c.phase == .off && a.state == .off && p.flag == .off)
+    }
+
     @Test(arguments: ["none", "Stop", "PermissionRequest", "Interrupt", "SessionEnd", "SubagentStop",
                       "childWait", "siblingStop", "SessionStart", "expired", "missingParent", "earlierThanParent"])
     func delayedChildStartRequiresConfirmedParentAndUninterruptedWork(boundary: String) async throws {
