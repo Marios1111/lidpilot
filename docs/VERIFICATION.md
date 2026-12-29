@@ -1,5 +1,47 @@
 # LidPilot verification
 
+## Published 2.0.6 build 27 · December 29, 2026
+
+[GitHub v2.0.6](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.6)
+uses source `3494a4137e90dc374540f9865ce9147646caa35d`.
+[macOS 15 CI](https://github.com/Marios1111/lidpilot/actions/runs/52600434623)
+passed all 14 steps, including the 184 runtime, 36 core and 39 app tests,
+the overlapping 188-test profiling suite, two report tests and both builds.
+The signed tree contains 311 tracked paths, with 27,689 lines across the
+same 180 first-party paths as the previous review. The inventory matched
+all unchanged Git objects and file hashes against the 2.0.5 publication.
+The release has 24 changed paths, including documentation and tests.
+
+- **Packages.** Apple accepted the app and disk image. The stapled export
+  retained all 133 entries from the submission and added only the ticket.
+  Gatekeeper accepted the export, DMG, mounted app and extracted ZIP app.
+  App contents, symlinks and modes matched. All five draft files and
+  [public downloads](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.6)
+  matched the local bytes. The 4,809,083-byte DMG has SHA-256
+  `1dac15d5a6a79539f7cec0db6be9009620ec1aa2cea4c076e751cf8654a87670`.
+  The full ZIP is 4,514,441 bytes. Regular app files grew from 8,369,221
+  to 8,401,701 bytes, about 0.39%. No new runtime speedup is claimed.
+- **Sparkle.** The appcast, notes and ZIP signatures verified, including
+  the ZIP against the update key embedded in builds 24, 26 and 27. The
+  channel contains the expected app identifier. Temporary apps with unique
+  IDs used each build’s real Sparkle framework, version and public key.
+  Information-only checks against the signed feed on loopback found 27
+  from 24 and 26 and reported 27 current. All three checked the release
+  notes URL and ZIP URL and length. No installation was attempted.
+- **Quit and recovery.** An isolated AppKit process exercised the real
+  termination delegate. A failed copy cancelled quit and restored the
+  simulated registration. Success copied once at termination. Two more
+  processes reopened the saved state on the same and a newer build, kept
+  the login preference, restored the simulated helper and stayed Off.
+  The pasteboard, power and macOS services were simulated. A separate
+  filesystem rehearsal recovered from a missing staged bundle, replaced
+  26 with 27 and restored 26 without changing fictional preferences.
+- **Website and cask.** The stable validator verified the staged feed,
+  both download links and the release notes destination against all five
+  anonymous GitHub downloads. Browser checks covered 1,440, 390 and 320
+  pixels, including keyboard use, dark mode, reduced motion and a layout
+  without JavaScript. Homebrew style and audit passed in an isolated prefix.
+
 ## 2.0.6 build 27 · release scope · December 29, 2026
 
 The owner separately approved this release without new device testing.
@@ -28,9 +70,9 @@ remain historical. No changes were made to the working installation.
   ready, active, armed and after copy failure in light and dark. The
   709 × 600 point window fit all six states. The command wraps after
   the first command in the preview and copies on one line.
-- Limitations include the actual system clipboard and quit sequence,
-  macOS login and helper approval, live XPC replacement, installed Sparkle
-  discovery and installation, thermal behavior, brightness, battery,
+- Limitations include the system clipboard and quit from the installed
+  app, macOS login and helper approval, live XPC replacement, Sparkle
+  installation, thermal behavior, brightness, battery,
   physical lid transitions, crash and reboot recovery. See
   [G5](HARDWARE_VALIDATION.md) for attended follow-up. No simulator
   results substitute for a physical Mac.
@@ -51,7 +93,7 @@ explains the one-release acceptance of earlier Mac evidence.
   DMG, mounted app and extracted ZIP app. All three apps had identical
   bytes, file modes and symlinks. The public DMG is 4,796,078 bytes with
   SHA-256 `9ad97661b8c5fabc4d63d18dc1c4a3760af2fed9050a18a6d9b874290edfa281`.
-  The ZIP is 4,503,232 bytes. All five [release files](../website/updates/manifest.json)
+  The ZIP is 4,503,232 bytes. All five [release files](https://github.com/Marios1111/lidpilot/releases/download/v2.0.5/manifest.json)
   matched after download from the draft and again over anonymous HTTPS.
 - **Updates.** The appcast, notes and full ZIP signatures verified.
   The feed carries a single `com.lidpilot.app` channel ID. The ZIP

@@ -46,7 +46,7 @@
           <h1 id="headline">Keep your <br><em>Mac awake</em></h1>
           <p>Close the lid while a build runs or keep your screen on during a lecture. Set a timer in the menu bar.</p>
           <div class="hero-actions">
-            <a class="button" data-release-link="hero" href="https://github.com/Marios1111/lidpilot/releases/download/v2.0.5/LidPilot-2.0.5.dmg">Download for Mac</a>
+            <a class="button" data-release-link="hero" href="https://github.com/Marios1111/lidpilot/releases/download/v2.0.6/LidPilot-2.0.6.dmg">Download for Mac</a>
             <a class="watch" href="#film">Watch the film</a>
           </div>
           <p class="requirements">Free for Apple silicon MacBooks running macOS 15 or later.</p>
@@ -144,10 +144,10 @@
         <div>
           <h3>Install from a disk image</h3>
           <p>Open the disk image, drag LidPilot to Applications and open it. LidPilot starts Off. Look for the laptop icon in your menu bar.</p>
-          <a class="button" data-release-link="install" href="https://github.com/Marios1111/lidpilot/releases/download/v2.0.5/LidPilot-2.0.5.dmg">Download for Mac</a>
-          <p class="release">LidPilot 2.0.5 is signed and notarized.</p>
+          <a class="button" data-release-link="install" href="https://github.com/Marios1111/lidpilot/releases/download/v2.0.6/LidPilot-2.0.6.dmg">Download for Mac</a>
+          <p class="release">LidPilot 2.0.6 is signed and notarized.</p>
           <div class="verification">
-            <a data-release-link="notes" href="https://github.com/Marios1111/lidpilot/releases/tag/v2.0.5">Release notes</a>
+            <a data-release-link="notes" href="https://github.com/Marios1111/lidpilot/releases/tag/v2.0.6">Release notes</a>
             <a href="updates/manifest.json">SHA-256 checksums</a>
           </div>
         </div>
@@ -202,8 +202,9 @@
             <summary>How do I update or remove LidPilot?</summary>
             <p id="cleanup">Keep the lid open, turn off Agent Tasks and all sessions, then wait for Off. <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/RECOVERY.md">Resolve any recovery warning</a> before continuing.</p>
             <p><strong>In the app</strong> · Open <strong>Settings → Updates</strong>, select Sparkle and click <strong>Check for Updates</strong>. Sparkle is the default from 2.0.6, including on Homebrew installs. You choose when to install.</p>
-            <p><strong>With Homebrew</strong> · Select Homebrew in the same settings and click <strong>Copy Command &amp; Quit</strong>. Run the command in Terminal and reopen LidPilot. If you don’t see the button, follow the <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/HOMEBREW.md">steps for older installs</a> first.</p>
-            <p>Both methods keep Launch at login as you set it and start LidPilot Off. macOS may ask you to approve the helper again.</p>
+            <p><strong>With Homebrew</strong> · On 2.0.6 or later, select Homebrew in the same settings and click <strong>Copy Command &amp; Quit</strong>. Run the command in Terminal, then reopen LidPilot.</p>
+            <p>Sparkle and the Homebrew button preserve Launch at login. For <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/HOMEBREW.md#required-cleanup-before-homebrew-removal-or-replacement">older installs</a> without the button, turn off Launch at login and remove the helper if installed before upgrading with Homebrew. Restore those settings afterward if you use them.</p>
+            <p>LidPilot starts Off after an update. macOS may ask you to approve the helper again.</p>
             <p><strong>Removing LidPilot?</strong> Follow the <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/UNINSTALL.md">uninstall guide</a> to remove hooks and the CLI link, disable Launch at login, remove the helper and quit before deleting the app.</p>
           </details>
         </div>

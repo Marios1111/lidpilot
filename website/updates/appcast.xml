@@ -5,18 +5,18 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>LidPilot</title>
         <sparkle:bundleIdentifier>com.lidpilot.app</sparkle:bundleIdentifier>
         <item>
-            <title>2.0.5</title>
-            <pubDate>Tue, 29 Dec 2026 17:24:01 +0200</pubDate>
+            <title>2.0.6</title>
+            <pubDate>Tue, 29 Dec 2026 22:01:08 +0200</pubDate>
             <link>https://lidpilot.app/updates/appcast.xml</link>
-            <sparkle:version>26</sparkle:version>
-            <sparkle:shortVersionString>2.0.5</sparkle:shortVersionString>
+            <sparkle:version>27</sparkle:version>
+            <sparkle:shortVersionString>2.0.6</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <sparkle:releaseNotesLink sparkle:edSignature="6gu545d6ka/LvN9PAL16j1NDu8MevBcPVNiPhMQeRpbcT1uJ4BSoj9A0z+WBjz36Zw9zZB2IJpc89gv4FWZ3AA==" sparkle:length="1406">https://lidpilot.app/updates/LidPilot-2.0.5.md</sparkle:releaseNotesLink>
-            <enclosure url="https://github.com/Marios1111/lidpilot/releases/download/v2.0.5/LidPilot-2.0.5.zip" length="4503232" type="application/octet-stream" sparkle:edSignature="zFIhclvTU62kPpEKAo5rOdYJ8AK3IXhgRDeGQglVJPlAs0hJS7nxnhNqcBtJs+8ZBZfQ0QRhG2XZlfiIVNaSCA=="></enclosure>
+            <sparkle:releaseNotesLink sparkle:edSignature="X5lRKg3I/uyPYTSnkM6vr8E962G+I0RLOMFlzBQu9TOsDz7bDf98ObGuo/q4jQs/oTD3zKe6x9prOkyeANb/AA==" sparkle:length="1209">https://lidpilot.app/updates/LidPilot-2.0.6.md</sparkle:releaseNotesLink>
+            <enclosure url="https://github.com/Marios1111/lidpilot/releases/download/v2.0.6/LidPilot-2.0.6.zip" length="4514441" type="application/octet-stream" sparkle:edSignature="GI+hAFnJfWnQAx7zAEw+/7kerkv1XQGlM3pYFl78Id65jcvXIp08WOQ0E9reuBbrP7w1l3VAzvR87LibegUODw=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: S4Kgm2xUTW/o36XgJfqIbtbNVMOFeC2UcEWpbRe5EojyDaFyE4QMV1A0ZOjkLPDUSHEbIewanZBzYJGrNsj8Cw==
+edSignature: Ahz//xKfyYAsyo0vohCBuTBxD3r+f8uXyaZL5uKrBK5+cr7HDrS7IcdvDhpxFZhi6eV3DQcVUn+7WZRBJergBA==
 length: 1512
 -->

@@ -1,32 +1,27 @@
 # LidPilot continuity
 
-## 2026-12-29 — 2.0.6 build 27 in preparation
+## 2026-12-29 — 2.0.6 build 27 published on GitHub
 
-The owner approved signing, notarization, publication and the stable
-website and tap for the next verified release. Physical retesting was
-waived for this build. Leave the installed app, power state, login item
-and working sessions alone. Record only observed results. See
-[verification](docs/VERIFICATION.md) and [the upgrade guide](docs/HOMEBREW.md).
+[Source `3494a41`](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.6)
+passed [CI](https://github.com/Marios1111/lidpilot/actions/runs/52600434623),
+both Apple notarizations, Gatekeeper, signed feed and draft and public
+download checks. The private ledger is at 27. Preserve these signed bytes
+and use a higher build for any replacement. Physical retesting was waived
+only for this release. Leave the installed app and working sessions alone.
+See [verification](docs/VERIFICATION.md) and [upgrade steps](docs/HOMEBREW.md).
 
-`1351025` sets the default and `87957b8` verifies an enabled helper before
-replacement. The app now prepares an explicit Homebrew choice, copies a
-fixed command at the final quit decision and never runs brew. On relaunch,
-including a no-op, it verifies the restored helper before releasing the
-update barrier. A late Sparkle completion cannot undo a committed install.
-The local suites passed 184 runtime, 36 core and 39 app tests. Twelve
-offscreen Settings renders covered both appearances. A real AppKit quit,
-installed helper replacement and live update remain untested.
+`1351025` makes Sparkle the default everywhere and retains explicit choices.
+`87957b8` verifies an enabled helper before replacement and the restored
+build on return. `be460ee` prepares Homebrew updates from Settings, copies
+the command on the final quit decision and never runs brew. On relaunch,
+including after a no-op, the app verifies the helper before allowing new
+sessions. A late Sparkle completion cannot undo a committed install.
 
-## 2026-12-29 — Update method after build 26
-
-The owner chose Sparkle by default even on Homebrew installs, retaining
-Homebrew and Manual as explicit choices. Only explicit methods were stored.
-Removed the startup filesystem probe and kept the saved automatic-check
-preference separate. A Homebrew-path fixture reproduced the prior default.
-All 24 hostless update tests passed with the change. This is post-release
-work. The published build still uses the previous default. Users can
-already switch to Sparkle in Settings → Updates. Keep the installation,
-helper, Launch at login and live power state untouched during development.
+The isolated AppKit quit and relaunch tests used simulated services.
+In separate hosts, both older Sparkle versions recognized the signed
+update and build 27 reported itself current. Installed helper replacement
+and a real in-app installation remain untested. The signed Pages and
+Homebrew rollouts are verified separately from the GitHub download.
 
 ## 2026-12-29 — 2.0.5 build 26 published and verified
 
