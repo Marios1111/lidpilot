@@ -84,8 +84,12 @@ requiring the lid to reopen. It cannot acquire ownership, resurrect an expired
 lease, bypass safety, or change the privileged command surface. Renew retains
 immutable parameters until another explicit replacement.
 
-Turn Off and mandatory safety clear all requests and disarm hooks. Explicit
-hook disarm removes agent requests while preserving manual and command work.
+Turn Off and a safety failure in the active plan clear all requests and
+disarm hooks. If the active plan remains safe but a new or resumed agent
+request fails its battery check, the controller disarms Agent Tasks and
+preserves independent safe manual and command requests. Refusing a new start
+solely because the lid is closed leaves a safe existing closed-lid lease intact.
+Explicit hook disarm also preserves manual and command work.
 The controller owns the hook replay history for the entire armed period.
 Keep that history when the last hold expires while still armed. Discard it
 at disarm, including on safety shutdown and manual Stop.
@@ -311,5 +315,6 @@ and the supported boundary is in [`docs/SUPPORT_MATRIX.md`](SUPPORT_MATRIX.md).
 
 There is no general-purpose root command API, browser/web UI, analytics,
 account, cloud service, transcript access, process rules or schedules,
-remote control, Shortcuts action, widget, brightness write, fake
-input, or blanket external-display blanking path.
+remote control, Shortcuts action, widget, fake input, or blanket
+external-display blanking path. Only [Follow Lid](#follow-lid-brightness-203)
+can dim and restore the built-in display's brightness.

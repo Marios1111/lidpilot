@@ -196,9 +196,11 @@ Optional notifications distinguish confirmed command exit from an agent turn
 ending and mention remaining requests or unverified cleanup.
 
 Turn Off, an unsafe active policy, sleep/session change and quitting release
-requests. If a new or resumed agent task fails a safety check, monitoring
+requests. If a new or resumed agent task is blocked on battery, monitoring
 switches off. A separate manual session or supervised command can continue
-while its own policy remains safe. Re-arm only after resolving the warning.
+while its own policy remains safe. If the only issue is trying to start with
+the lid already closed, a safe existing closed-lid session continues.
+Re-arm only after resolving the warning.
 Launch and updates always start Off with hooks disarmed. At most 128 task records and 512 remembered task
 identities are admitted per active period; capacity exhaustion asks for Stop and
 explicit re-arm instead of evicting active work.
