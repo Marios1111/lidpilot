@@ -217,10 +217,11 @@ Settings → Diagnostics shows the last confirmed operation, observation time an
 next recovery step. Copy Status and export stay local. Review opaque workload
 identifiers, timestamps and power state before sharing a report.
 
-Settings → Updates selects **In-app (Sparkle)**, **Homebrew**, or **Manual**.
-Homebrew path/receipt detection is a hint and can be overridden. Homebrew/manual
-ownership disables Sparkle checks and installation; choosing Sparkle restores
-its saved check preference. Follow the [Homebrew cleanup procedure](HOMEBREW.md#required-cleanup-before-homebrew-removal-or-replacement)
+Settings → Updates selects **Sparkle**, **Homebrew**, or **Manual**.
+Sparkle is the default regardless of install location. Saved choices persist.
+Selecting Homebrew or Manual disables Sparkle checks and installation.
+Choosing Sparkle restores its saved check preference. Follow the
+[Homebrew cleanup procedure](HOMEBREW.md#required-cleanup-before-homebrew-removal-or-replacement)
 before an external upgrade. The app cannot veto another process replacing its
 bundle. See [verification](VERIFICATION.md) for signed-helper, deadline, crash cleanup
 and upgrade evidence.

@@ -260,10 +260,12 @@ published feeds that predate this field remain valid by signed byte hash.
 The app must continue to accept those feeds during migration. Developer
 builds leave `SUFeedURL` and `SUPublicEDKey` empty.
 
-`UpdateOwnership` selects one of in-app, Homebrew or manual ownership. Receipt
-and install-path evidence is only an overridable hint. Non-Sparkle ownership
-disables discovery and installation callbacks while retaining interrupted-update
-cleanup. An external package manager cannot be vetoed by the app.
+`UpdateOwnership` honors an explicit in-app, Homebrew or manual choice and
+otherwise uses Sparkle, independent of install location. Earlier versions
+saved only explicit choices, so no migration or receipt lookup is needed.
+Homebrew and manual ownership disable Sparkle discovery and installation
+callbacks while retaining interrupted-update cleanup. An external package
+manager cannot be vetoed by the app.
 
 `UpdateCoordinator` uses one standard Sparkle controller. Both automatic and
 manual checks wait until Off. The install-capable callback rejects installation unless the app is Off, the update barrier is held, the lid

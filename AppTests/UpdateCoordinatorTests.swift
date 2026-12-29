@@ -147,6 +147,22 @@ import LidPilotRuntime
         XCTAssertTrue(fixture.coordinator.canCheck)
     }
 
+    func testSparkleDefaultRestoresTheSavedCheckPreferenceAfterHomebrewDetection() throws {
+        for saved in [true, false] {
+            let fixture = try makeFixture(build: "100", updateMethod: .homebrew)
+            defer { fixture.cleanupDefaults() }
+            fixture.defaults.set(saved, forKey: "update.sparkle.automaticChecks")
+            let owner = UpdateOwnership(defaults: fixture.defaults)
+            let model = makeModel(updateMethod: owner.method)
+            let coordinator = UpdateCoordinator(testing: model, defaults: fixture.defaults, build: "101",
+                                                updater: fixture.updater, lidIsOpen: { true })
+            XCTAssertTrue(coordinator.canCheck)
+            XCTAssertEqual(coordinator.automaticChecks, saved)
+            XCTAssertEqual(fixture.updater.automaticallyChecksForUpdates, saved)
+            XCTAssertEqual(fixture.updater.checkCount, 0)
+        }
+    }
+
     func testNormalQuitIsAllowedForEveryUpdateMethodWithoutPendingUpdate() throws {
         for method in [UpdateMethod.sparkle, .homebrew, .manual] {
             let fixture = try makeFixture(build: "100", updateMethod: method, lidIsOpen: { false })
@@ -193,24 +209,25 @@ import LidPilotRuntime
         XCTAssertTrue(fixture.coordinator.canTerminate)
     }
 
-    func testUpdateOwnershipUsesResolvedHomebrewPathAsAutomaticHint() throws {
+    func testSparkleIsTheDefaultAndOnlyAnExplicitSelectionChangesIt() throws {
         let suite = "com.lidpilot.UpdateOwnershipTests.\(UUID().uuidString)"
         guard let defaults = UserDefaults(suiteName: suite) else {
             throw UpdateTestFailure.defaultsUnavailable
         }
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        let bundleURL = URL(fileURLWithPath: "/opt/homebrew/Caskroom/lidpilot/1.0.0/LidPilot.app")
-        let detected = UpdateOwnership(defaults: defaults, bundleURL: bundleURL)
-        XCTAssertEqual(detected.method, .homebrew)
-        XCTAssertFalse(detected.isExplicitChoice)
-        XCTAssertTrue(detected.selectionDescription.contains("Detected"))
+        let initial = UpdateOwnership(defaults: defaults)
+        XCTAssertEqual(initial.method, .sparkle)
+        XCTAssertNil(defaults.string(forKey: "update.ownership.method"))
 
-        detected.select(.manual)
-        let selected = UpdateOwnership(defaults: defaults, bundleURL: URL(fileURLWithPath: "/Applications/LidPilot.app"))
-        XCTAssertEqual(selected.method, .manual)
-        XCTAssertTrue(selected.isExplicitChoice)
-        XCTAssertEqual(selected.selectionDescription, "Selected by you")
+        defaults.set("homebrew", forKey: "update.ownership.method")
+        XCTAssertEqual(UpdateOwnership(defaults: defaults).method, .homebrew)
+
+        for choice in [UpdateMethod.homebrew, .manual, .sparkle] {
+            initial.select(choice)
+            let relaunched = UpdateOwnership(defaults: defaults)
+            XCTAssertEqual(relaunched.method, choice)
+        }
     }
 
     func testCurrentBuildInterruptionHoldsBarrierSynchronouslyAndWaitsForUser() async throws {

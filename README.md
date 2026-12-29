@@ -101,9 +101,15 @@ Off does not override them or guarantee the whole Mac is asleep.
 
 ## Updates and uninstalling
 
-Choose **In-app (Sparkle)**, **Homebrew**, or **Manual** in Settings → Updates.
-Homebrew installs default to Homebrew ownership, with Sparkle checks disabled.
-In-app installation verifies cleanup and requires an open lid; updates start Off.
+**Sparkle** is the default in this source version, including for Homebrew
+installs. A saved choice of **Homebrew** or **Manual** still takes priority.
+On 2.0.5 and earlier, Homebrew installs may default to Homebrew. Choose
+**Settings → Updates → Sparkle** to switch to in-app updates.
+
+Keep the lid open, turn off Agent Tasks and all sessions, then select
+**Check for Updates…** when Off. You confirm each installation. LidPilot
+handles the helper and restarts Off. Leave Launch at login as you prefer.
+Use one updater per release.
 
 Before removing or externally replacing LidPilot:
 

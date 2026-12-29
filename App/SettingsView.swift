@@ -418,7 +418,7 @@ struct SettingsView: View {
                 })) {
                     ForEach(UpdateMethod.allCases) { Text($0.title).tag($0) }
                 }.disabled(model.updater?.isBusy == true || model.controller.updateBarrier)
-                Text(model.updateOwnership.selectionDescription + ". You can choose a method if detection is incorrect.")
+                Text("Sparkle is the default, even if you installed LidPilot with Homebrew.")
                     .font(.caption).foregroundStyle(.supportingText)
             }
             if model.updateOwnership.method == .sparkle {

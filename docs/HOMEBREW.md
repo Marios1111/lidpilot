@@ -51,11 +51,22 @@ the generated file, then verify Gatekeeper accepts the exact signed and
 notarized DMG on a supported Mac. Do not use `--no-quarantine` or ask users to
 bypass Gatekeeper.
 
-V2 detects a Homebrew receipt/path and defaults to **Homebrew** update ownership.
-Settings → Updates allows an explicit choice of Homebrew, Sparkle, or Manual.
-Homebrew/manual ownership disables Sparkle checks and installation. The cask
-retains `auto_updates true` because the app supports optional in-app updates;
-use `--greedy` when upgrading it through Homebrew.
+## Choose an update method
+
+**Sparkle** is the default in this source version, including on Homebrew
+installs. LidPilot keeps an explicit choice of **Homebrew** or **Manual**.
+Versions through 2.0.5 may select Homebrew based on how you installed the app.
+You can switch to **Sparkle** in **Settings → Updates** on those versions too.
+
+For in-app updates, keep the lid open, turn off Agent Tasks and all sessions,
+and resolve any recovery warning. Once Off, choose **Check for Updates…**.
+LidPilot manages the helper and leaves Launch at login alone. You confirm
+installation even when automatic checks are on. A Sparkle update replaces
+the app without updating Homebrew’s receipt. Use only one updater per release.
+
+Selecting Homebrew or Manual turns off Sparkle checks and installation.
+The cask retains `auto_updates true` because the app supports in-app updates.
+Use `--greedy` when upgrading it through Homebrew.
 
 After the native cleanup below, update an existing installation with:
 

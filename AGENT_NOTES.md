@@ -1,5 +1,16 @@
 # LidPilot continuity
 
+## 2026-12-29 — Update method after build 26
+
+The owner chose Sparkle by default even on Homebrew installs, retaining
+Homebrew and Manual as explicit choices. Only explicit methods were stored.
+Removed the startup filesystem probe and kept the saved automatic-check
+preference separate. A Homebrew-path fixture reproduced the prior default.
+All 24 hostless update tests passed with the change. This is post-release
+work. The published build still uses the previous default. Users can
+already switch to Sparkle in Settings → Updates. Keep the installation,
+helper, Launch at login and live power state untouched during development.
+
 ## 2026-12-29 — 2.0.5 build 26 published and verified
 
 The [release](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.5)
