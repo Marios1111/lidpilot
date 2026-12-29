@@ -36,6 +36,9 @@ enum DurationChoice: String, CaseIterable, Identifiable {
     let diagnostics: DiagnosticsStore
     let updateOwnership: UpdateOwnership
     let isPreview: Bool
+    #if DEBUG
+    let previewMachine: PreviewMachine?
+    #endif
     var updater: UpdateCoordinator?
     var selectedMode: Mode { didSet { defaults.set(selectedMode.rawValue, forKey: "preferredMode") } }
     var duration: DurationChoice {
@@ -128,8 +131,10 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         #if DEBUG
         if isPreview {
             let machine = PreviewMachine()
+            previewMachine = machine
             controller = SessionController(clock: machine, sampler: machine, power: PreviewAssertions(), helper: PreviewTransport(machine: machine))
         } else {
+            previewMachine = nil
             controller = SessionController(clock: clock, sampler: SystemPowerSampler(clock: clock),
                                            power: NativeAssertions(), helper: XPCTransport(build: build),
                                            recoveryHint: defaults.bool(forKey: "cleanupPending"),

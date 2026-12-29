@@ -10,9 +10,10 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
     private let clock = SystemClock()
     private var flag: FlagState = .off
     private var record: RecoveryRecord?
+    var powerSource: PowerSource = .external
     func now() -> ClockSample { clock.now() }
     func sample(flag: FlagState) -> PowerSnapshot {
-        PowerSnapshot(sampledAt: now(), lid: .open, power: .external, batteryPercent: 82,
+        PowerSnapshot(sampledAt: now(), lid: .open, power: powerSource, batteryPercent: 82,
                       thermal: .nominal, lowPowerMode: false, externalDisplayCount: 0, sleepDisabled: flag)
     }
     func read() throws -> FlagState { flag }
@@ -57,6 +58,9 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
 }
 /// Renders only this app's mock views to image artifacts; never captures the desktop.
 @MainActor func renderPreviewSnapshots(model: AppModel, directory: String) async throws {
+    guard let machine = model.previewMachine else {
+        throw RuntimeFailure.unavailable("Native snapshots require a mock power source.")
+    }
     let folder = URL(fileURLWithPath: directory, isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     func render<V: View>(_ view: V, name: String, width: CGFloat, scheme: ColorScheme = .light) throws {
@@ -87,6 +91,7 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
         try data.write(to: folder.appendingPathComponent(name + ".png"), options: .atomic)
     }
     model.onboardingComplete = true
+    model.allowBattery = false
     model.setKeepsDesktopAvailable(false)
     model.cliEnabled = false
     model.showAgentControls = true
@@ -121,8 +126,21 @@ final class PreviewMachine: RuntimeClock, PowerSampling, SleepFlagControlling, R
         throw RuntimeFailure.unavailable("Mock indefinite session activation failed.")
     }
     try render(PilotPanel(model: model), name: "panel-active-indefinite", width: 370)
-    await model.controller.stop(reason: "Paused after switching to battery power.", safety: true)
+    machine.powerSource = .battery
+    await model.controller.reconcile()
+    guard model.controller.phase == .paused, model.controller.observation?.power == .battery,
+          model.controller.message == SessionController.explanation(.unplugged),
+          !model.controller.hasSession, model.controller.assertions == .off,
+          try machine.read() == .off, try machine.load() == nil else {
+        throw RuntimeFailure.unavailable("Mock disconnect did not pause and release the session.")
+    }
     try render(PilotPanel(model: model), name: "panel-paused", width: 370)
+    machine.powerSource = .external
+    await model.controller.refreshWhileOff()
+    guard model.controller.observation?.power == .external, model.controller.phase == .paused,
+          !model.controller.hasSession, model.controller.assertions == .off, try machine.read() == .off else {
+        throw RuntimeFailure.unavailable("Mock reconnect did not stay paused.")
+    }
     await model.controller.stop()
     model.duration = .hour
     await model.controller.start(mode: .smart, duration: .seconds(3600), policy: model.policy)
