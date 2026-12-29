@@ -1,6 +1,6 @@
 # LidPilot continuity
 
-## 2026-12-29 — 2.0.5 build 26 published on GitHub
+## 2026-12-29 — 2.0.5 build 26 published and verified
 
 The [release](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.5)
 uses `c9f00b0`. [CI](https://github.com/Marios1111/lidpilot/actions/runs/52549836614),
@@ -15,9 +15,12 @@ prefix. Uninstall revokes cask trust. Check the directory and receipt
 before trying to load a removed cask. Use the full cask name for a new
 install. Do not touch the live app or its settings. The owner will update
 personally after finishing work and completing the documented cleanup.
-The website promotion contains the exact signed updates, refreshed links
-and README. Deploy from main only, verify the live bytes and then promote
-the tested cask. Keep the unrelated ignore-file edit separate.
+The [stable deployment](https://github.com/Marios1111/lidpilot/actions/runs/52590120028)
+used `d50ce38` on main after both macOS checks passed. The live page,
+signed feed, film and legacy RC files matched. The [tap](https://github.com/Marios1111/homebrew-tap/commit/6573fa382af0af1db906d605f881634d7d7bad49)
+at `6573fa3` serves the tested cask. Promotion is complete. Preserve
+the release tag and signed files. The private release folder contains
+the rollout record and receipts. Keep the unrelated ignore-file edit separate.
 
 ## 2026-12-29 — 2.0.5 stable scope approved using earlier evidence
 

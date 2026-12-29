@@ -40,6 +40,32 @@ explains the one-release acceptance of earlier Mac evidence.
   8.48 ms and peak RSS of 4.88 and 4.38 MiB. Output matched byte for
   byte. See [measurements and limitations](validation/2026-12-26-performance.md).
 
+### Live distribution checks
+
+The [website revision](https://github.com/Marios1111/lidpilot/commit/d50ce3888cebe6a2c206acc699451dc4c2539564)
+passed all 14 steps on [dev](https://github.com/Marios1111/lidpilot/actions/runs/52585961853)
+and [main](https://github.com/Marios1111/lidpilot/actions/runs/52589067791).
+The [stable Pages run](https://github.com/Marios1111/lidpilot/actions/runs/52590120028)
+verified both Mac downloads, the release notes link and public assets
+before deploying from main. The release tag stayed on `c9f00b0`.
+
+- **Website and Sparkle.** All 23 anonymous HTTPS responses matched
+  their committed bytes, including both homepage URLs and the five
+  unchanged RC files. The validator passed against the downloaded site
+  and GitHub assets. The [stable feed](https://lidpilot.app/updates/appcast.xml)
+  served build 26. The unused root appcast URL returned 404.
+- **Browser.** Chrome played the 27-second film, loaded all ten cues,
+  sought to 22.3 seconds and switched between all three modes using
+  the keyboard. Checks used light mode at 1,440 pixels and dark mode
+  with reduced motion at 390 pixels. The copy test used an in-memory
+  clipboard. The 320-pixel layout worked without JavaScript. A separate
+  range request returned HTTP 206 with the exact first 1,024 bytes of
+  the film.
+- **Homebrew.** After those checks, the [tap update](https://github.com/Marios1111/homebrew-tap/commit/6573fa382af0af1db906d605f881634d7d7bad49)
+  advanced to `6573fa3`. Downloads by commit, branch and GitHub API
+  matched the cask tested above. The DMG hash matched the release
+  manifest. The installed app, helper and power settings were left alone.
+
 ### Coverage through publication
 
 The signed revision has 311 tracked paths and 27,312 lines across 180
