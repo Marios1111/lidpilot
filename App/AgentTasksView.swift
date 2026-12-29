@@ -163,7 +163,7 @@ struct AgentTasksSettings: View {
         }
         Section("Options") {
             Toggle("Show Agent Tasks in the menu bar", isOn: $model.showAgentControls)
-            Text("Controls always appear while Agent Tasks is on. Switching it off keeps manual sessions and command tasks running.")
+            Text("Controls stay visible while Agent Tasks is on. Turning off Agent Tasks leaves manual sessions and command tasks running.")
                 .font(.caption).foregroundStyle(.supportingText)
             Text("Agent Tasks starts off each time you open LidPilot. Turn Off All Requests and safety pauses switch it off again.")
                 .font(.caption).foregroundStyle(.supportingText)
@@ -202,7 +202,7 @@ private struct AgentConnectionRow: View {
             HStack(spacing: 8) {
                 Text(source.agentTitle).fontWeight(.semibold).accessibilityAddTraits(.isHeader)
                 if let version = HookSignal.versions[source] {
-                    Text(version).font(.caption).foregroundStyle(.supportingText)
+                    Text("Adapter \(version)").font(.caption).foregroundStyle(.supportingText)
                         .accessibilityLabel("Adapter version \(version)")
                 }
                 Spacer(minLength: 4)
