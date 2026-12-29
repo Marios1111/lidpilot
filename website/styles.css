@@ -257,12 +257,29 @@ h1 em {
 .steps li + li { margin-top: 24px }
 .steps li::marker { font-weight: 600; color: var(--link) }
 #film { min-width: 0 }
+.film-frame { position: relative }
+.film-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: clamp(10px, 3.8%, 24px);
+  color: #fff;
+  font-size: .88rem;
+  font-weight: 560;
+}
+.film-play span { display: flex; align-items: center; gap: 8px }
+.film-play time { color: var(--mist); font-weight: 440 }
+.film-play:is(:hover, :focus-visible) span { color: var(--accent) }
+video, .film-play { border-radius: 20px }
 .walkthrough:has(.transcript[open]), .agent-layout:has(.setup[open]) { align-items: start }
 video {
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 20px;
   background: var(--lake);
+}
+@media (max-width: 610px) {
+  video:not(:fullscreen)::cue { font-size: min(3vw, .75rem) }
 }
 details { line-height: 1.55 }
 summary {
@@ -498,7 +515,7 @@ footer nav { margin-left: auto; font-size: .86rem }
   h2 { font-size: clamp(34px, 9.5vw, 44px) }
   .walkthrough, .agent-layout, .questions-layout { gap: 32px }
   .steps li, .faq-list p, .faq-list li, .agent-layout h2 + p { font-size: .97rem }
-  video { border-radius: 13px }
+  video, .film-play { border-radius: 13px }
   .example figcaption { font-size: 1.06rem }
   .track { font-size: .8rem; padding: 12px 10px }
   .times { font-size: .72rem }
@@ -519,10 +536,10 @@ footer nav { margin-left: auto; font-size: .86rem }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth }
   summary::after { transition: transform .15s ease-out }
-  .button, .nav-install, .mode-picker button, .command button {
+  .film-play span, .button, .nav-install, .mode-picker button, .command button {
     transition: background-color .15s ease-out, color .15s ease-out, transform .15s ease-out;
   }
-  .button:active, .nav-install:active, .mode-picker button:active, .command button:active {
+  .film-play:active span, .button:active, .nav-install:active, .mode-picker button:active, .command button:active {
     transform: scale(.975);
     transition-duration: .06s;
   }
@@ -555,6 +572,7 @@ footer nav { margin-left: auto; font-size: .86rem }
   .mode-picker { background: #0c202f }
 }
 @media (forced-colors: active) {
+  .film-play span { background: ButtonFace; outline: 4px solid ButtonFace }
   .mode-picker [aria-pressed="true"] { outline: 2px solid Highlight }
   .track, .button, .command button { border: 1px solid ButtonText }
 }

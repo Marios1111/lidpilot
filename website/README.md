@@ -16,11 +16,15 @@ the Debug-only isolated capture harness. Supported session states are staged
 with simulated power controls. Product captures omit the QA banner, while
 interactive QA previews retain it. Report hardware observations separately.
 
-The 41-second Remotion film is narrated and user-started, with a poster, English
-WebVTT captions and a transcript. `preload="none"` avoids blocking the initial
-page with video bytes. Reduced Motion receives a still poster until explicit
-Play; hidden-page playback is paused. Full social masters stay outside Git.
-See `media/film/README.md` for reproducible source and renders.
+The 27-second [One last build](../media/one-last-build/DIRECTOR.md) film uses a
+still poster until the visitor starts playback. The full poster is a Play
+button while script is available. Activation passes control to the native
+player, including after a rejected play request so the visitor can retry.
+Without script, native controls are present immediately. The video asks
+for no preload, plays inline, offers English WebVTT captions and pauses
+when the document becomes hidden. The transcript includes the relevant
+visual states. Keep the poster, movie, captions and timed text in sync.
+Full-size masters stay outside Git.
 
 `CNAME` declares `lidpilot.app`. Stable metadata uses
 `https://lidpilot.app/updates/appcast.xml`. The retained signed RC feed remains

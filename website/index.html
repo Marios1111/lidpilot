@@ -14,6 +14,7 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://lidpilot.app/">
   <meta property="og:image" content="https://lidpilot.app/assets/film-poster.jpg">
+  <meta property="og:image:alt" content="A half-open laptop frames a sailboat on a mountain lake at sunset.">
   <link rel="icon" type="image/png" href="assets/icon-light.png">
   <link rel="icon" type="image/png" href="assets/icon-dark.png" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="styles.css">
@@ -46,7 +47,7 @@
           <p>Close the lid while a build runs or keep your screen on during a lecture. Set a timer in the menu bar.</p>
           <div class="hero-actions">
             <a class="button" href="https://github.com/Marios1111/lidpilot/releases/download/v2.0.4/LidPilot-2.0.4.dmg">Download for Mac</a>
-            <a class="watch" href="#film">Watch the intro</a>
+            <a class="watch" href="#film">Watch the film</a>
           </div>
           <p class="requirements">Free for Apple silicon MacBooks running macOS 15 or later.</p>
           <div class="horizon" aria-hidden="true">
@@ -78,20 +79,29 @@
       <div>
         <h2 id="session-title">How it works</h2>
         <ol class="steps">
-          <li><strong>Pick a mode.</strong> Keep Screen On leaves lid behavior to macOS. Keep Mac Running lets the display sleep. Follow Lid switches between the two. Closed-lid modes need helper approval.</li>
+          <li><strong>Pick a mode.</strong> Keep Screen On leaves lid behavior to macOS. Keep Mac Running lets the display sleep. Follow Lid switches between the two. <span id="film-requirement">Closed-lid modes need helper approval.</span></li>
           <li><strong>Choose when to stop.</strong> Set a duration, an end time or “Until I stop”. Change modes mid-session and your deadline stays the same.</li>
           <li><strong>Finish safely.</strong> Turn Off ends the session. Stop &amp; Sleep verifies cleanup, then asks macOS to sleep. Keep your Mac ventilated and wait for sleep before putting it in a bag.</li>
         </ol>
       </div>
       <div id="film">
-        <video id="intro-film" controls playsinline preload="none" poster="assets/film-poster.jpg" width="1280" height="720" aria-label="Meet LidPilot">
-          <source src="assets/lidpilot-intro-web.mp4" type="video/mp4">
-          <track kind="captions" src="assets/lidpilot-intro.vtt" srclang="en" label="English" default>
-          <a href="assets/lidpilot-intro-web.mp4">Download the introduction</a>
-        </video>
+        <div class="film-frame">
+          <video id="intro-film" controls playsinline preload="none" poster="assets/film-poster.jpg" width="1280" height="720" aria-describedby="film-requirement" aria-label="One last build. A 27-second LidPilot introduction.">
+            <source src="assets/lidpilot-intro-web.mp4" type="video/mp4">
+            <track kind="captions" src="assets/lidpilot-intro.vtt" srclang="en" label="English" default>
+            <a href="assets/lidpilot-intro-web.mp4">Download the introduction</a>
+          </video>
+          <button type="button" class="film-play" aria-describedby="film-requirement" aria-label="Play film, One last build, 27 seconds" hidden>
+            <span>
+              <svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1 11 7 1 13Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+              Play film <time datetime="PT27S">0:27</time>
+            </span>
+          </button>
+        </div>
         <details class="transcript">
-          <summary>Read the video transcript</summary>
-          <p>Keep the lecture in view. Let the build finish, even when you close the lid. LidPilot puts those choices right in your Mac’s menu bar. Keep Screen On for lectures, reading, and focused work. Keep Mac Running for builds, downloads, or a local AI task. Or let Follow Lid connect the two. Choose how long you need it. Stop whenever you want. Native to macOS. Free and open source. Install with Homebrew, or download it from lidpilot.app. LidPilot. Your Mac, on your time.</p>
+          <summary>Read the transcript</summary>
+          <p>Still waiting on that last build? In LidPilot, choose Keep Mac Running and set a timer. Or, once you’ve connected Codex, switch on Agent Tasks. Start a local task. Look for “keeping Mac awake.” Close the lid. Let the build keep running. Get LidPilot free at lidpilot.app.</p>
+          <p><strong>On screen</strong> · Closed-lid use requires helper approval. The manual timer and Agent Tasks are separate examples. Agent Tasks is experimental. Monitoring alone does not keep the Mac awake. The example shows a local Codex task changing from waiting to “1 task keeping Mac awake” before the lid closes.</p>
           <a href="assets/lidpilot-intro-transcript.txt" download>Download the timed transcript</a>
         </details>
       </div>

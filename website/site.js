@@ -74,6 +74,21 @@ async function showMode(button) {
 for (const button of buttons) button.addEventListener('click', () => showMode(button));
 
 const film = document.querySelector('#intro-film');
+const playFilm = document.querySelector('.film-play');
+if (film.paused && !film.currentTime && !film.error && document.activeElement !== film) {
+  function useNativePlayer() {
+    film.inert = false;
+    film.controls = true;
+    if (document.activeElement === playFilm) film.focus({ preventScroll: true });
+    playFilm.hidden = true;
+  }
+  // Hand off on the play request, even while buffering or if the browser blocks it.
+  film.addEventListener('play', useNativePlayer, { once: true });
+  playFilm.addEventListener('click', () => film.play().catch(useNativePlayer));
+  film.controls = false;
+  film.inert = true;
+  playFilm.hidden = false;
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) film.pause();
 });

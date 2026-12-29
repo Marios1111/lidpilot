@@ -49,6 +49,14 @@ tap at `04e46f9` were rechecked on December 29.
   holds the private take in `narration/`, editable scene and 95 plates in
   `film-production/`, and 30 verified deliverables in `final-film/`.
   Keep the web encode, poster, transcript and WebVTT together.
+- The redesigned site uses the film from `d9d3aea`. All 81 browser checks,
+  19 sampled transition frames and 30 continuous caption samples passed
+  in Chrome. WebKit exposed a caption covering the heading at 320 px.
+  Corrected CSS passed all 36 WebKit caption samples across six views.
+  Playback is user-started. Browser controls can cover the lower helper
+  note. The page and transcript repeat it, and both players describe it.
+  Local Pages validation verified all five public 2.0.4 artifacts.
+  The release links and signed feeds still refer to published builds.
 - The owner's latest instruction is to leave the installed Mac untouched
   until their work is finished and they say so. Wait for explicit approval
   before replacement, helper or power changes and each physical procedure.
