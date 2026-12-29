@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 820" preserveAspectRatio="none">
+  <style>
+    :root {
+      --cloud: #fffdf7;
+      --gull: #485e72;
+      --far: #d6dbe0;
+      --ridge: #b7c8d6;
+      --high: #7d9bb5;
+      --light: #f9d1af;
+      --shade: #507797;
+      --bluff: #315a77;
+      --cove: #294d67;
+      --point: #193851;
+      --pine: #112d42;
+      --surf: #9cb8c6;
+      --water: #3e6e88;
+      --reflection: #ffdab1;
+      --boat: #fff5df;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --cloud: #5a738a;
+        --gull: #a4b9c9;
+        --far: #425f7a;
+        --ridge: #334f6b;
+        --high: #2f4a61;
+        --light: #8297a9;
+        --shade: #233d56;
+        --bluff: #1c354e;
+        --cove: #172f46;
+        --point: #12283b;
+        --pine: #0c1e30;
+        --surf: #63849d;
+        --water: #214663;
+        --reflection: #e7e5d7;
+        --boat: #e2e8ec;
+      }
+    }
+  </style>
+  <defs>
+    <linearGradient id="tide" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="var(--surf)"/>
+      <stop offset=".36" stop-color="var(--water)"/>
+      <stop offset="1" stop-color="var(--point)"/>
+    </linearGradient>
+    <linearGradient id="swell">
+      <stop stop-color="var(--bluff)" stop-opacity=".7"/>
+      <stop offset=".35" stop-color="var(--surf)" stop-opacity="0"/>
+      <stop offset=".6" stop-color="var(--point)" stop-opacity=".1"/>
+      <stop offset=".85" stop-color="var(--point)" stop-opacity=".8"/>
+    </linearGradient>
+    <path id="pine" d="M0 0l-2-9-5 1 4-5-7 1 5-6-4 1 5-8-3 1 4-7h-2l3-7h-1l4-16 3 15H3l3 8H5l4 7-3-1 5 8-4-1 5 6-7-1 5 5-7-1-1 9Z"/>
+  </defs>
+
+  <!-- Wisps above the headlands. -->
+  <g fill="var(--cloud)" opacity=".55">
+    <path transform="translate(65 0)" d="M697 377q33-7 88-5l44 1 9-5 14 1q48-15 80 1l24 2 32 6-124-2-46 4Z"/>
+    <path transform="translate(65 0)" d="M687 389q74-8 157 0l-101 3Z"/>
+    <path d="M1257 239q29-13 139-13l40-5 20-6 28-1 18-3q28-5 81 15l97 5v7l-157-5-96 6-38-4Z"/>
+    <path d="M1398 249q113-9 169 0l-93 2Z"/>
+  </g>
+  <g transform="translate(78 -10)" fill="none" stroke="var(--gull)" stroke-width="2.1" stroke-linecap="round" opacity=".8">
+    <path d="M796 212q11-3 17 4 6-10 18-11M853 241q9-4 15 1 3-10 15-12"/>
+    <path d="M763 245q8-1 11 4 7-7 13-7" stroke-width="1.6"/>
+  </g>
+
+  <!-- Distant islands seen through the haze. -->
+  <path fill="var(--far)" d="M0 605l65-5 44 14 58 7 28-4 41 8 34 10 69-2 62 3 69-10 24-7 36 2 45-7 21-7 26-2 32-14 40-6 35-17 42-9 25 3 30-7 34 8 35-8 20-11 20-1 41-15 39 5 55-16 97-67 51 9 44-16 18-11 25-2 32-21 41-4 36-12 36-5 32-14 46 3 41-10 38-25 43-16 64-5 87 1v354H0Z"/>
+  <path fill="var(--ridge)" d="M0 624l59-7 73 32 94-7 70 9 51-4 67 5 40-4 24-6 44 1 19-9 27-1 49-11 30 1 16-6 33-5 16-8 27 1 26 6 35-4 33-9 21 3 29-8 41-20 25-5 24-17 41-13 19-12 46-17 37-1 41-13 29-14 53 6 47-29 36 1 31-10 87 7 121-37 108-23 125 23 78-8v295H0Z"/>
+  <path fill="var(--high)" d="M756 674l47-20 58-19 24-10 15-1 11-7 34-2 62-25 42-10 27-18 25-4 13-7 18-18 23-8 44-17 64-38 28-13 28-19 18-3 45-25 16-4 16-14 31-9 45-24 19-5 9-11 23-3 14-7 18 2 13-5 19 3 12-10 16-5 23-15 14 2 14-9 23 4 16-12 20-2 12 3 14-4v392H756Z"/>
+  <g fill="var(--light)" opacity=".58">
+    <path d="M1285 455l35-22 18-3 43-22 20-3-44 17-11 13-31 6Z"/>
+    <path d="M1420 395l22-8 46-26 20-6 12-12 23-3 14-7 18 2 14-4 18 3-27 4-25 10-19 1-24 14-26 6-20 14-19 3Z"/>
+    <path d="M1597 343l21-10 15-12 13-2 34-22v6l-24 12-15 14-16 1Z"/>
+  </g>
+  <path fill="var(--shade)" d="M848 674l107-24 48-5 40-16 42 1 36-11 41-29 37-17 19-7 29-23 25-1 17-12 48-20 31-33 33-25 53-19 33-32 19-3 12-9 33-8 24-17 37 2 19-11 25-4 24-17 19-5 16 2v360H848Z"/>
+  <path fill="var(--high)" opacity=".7" d="M1680 358l-22 6-17 20-20 5-27 20-17 14-13 19-17 11-34 7-22 18-39 16-32 8 34-6 30-13 48-2 25-19 36-14 12-15 75-43Z"/>
+  <path fill="var(--bluff)" d="M985 680l71-17 69-4 40-7 40-17 30-24 50-16 60-10 19-13 27-6 41-28 41-14 39-7 27-23 43-7 54-45 44-18v276H985Z"/>
+  <path fill="var(--cove)" d="M1377 663l37-28 65-10 21-19 32-6 17-21 27-14 23-34 22-4 11-14 22-4 26-26v214h-330Z"/>
+
+  <!-- The channel, with broken reflections of the sky. -->
+  <path fill="url(#tide)" d="M0 673h1680v147H0z"/>
+  <path fill="url(#swell)" d="M0 673h1680v147H0z"/>
+  <g fill="var(--surf)" opacity=".48">
+    <path d="M115 682l303-4 72 3 243-2 29 3-86 2-243-1-105 2ZM395 693l180-2 97 2-128 2ZM236 700l131-2 129 1-140 2ZM495 704l80 1 74-2-10 2-67 2ZM569 724l127-1-5 2-63-1ZM142 735l193-3 34 2-99 1ZM382 752l49-2 137 2-109 2ZM320 782l72-2 23 3Z"/>
+    <path d="M705 695l94-2 50 2-126 2ZM654 712l86-2 16 2ZM514 731l115 1-85 2ZM585 770l161-2-63 4ZM679 749l54-2 69 1-39 3Z"/>
+  </g>
+  <g fill="var(--reflection)">
+    <path opacity=".8" d="M710 673h353l-25 3-218 2 30-2-67 1ZM806 681l113-2 78 2-140 3ZM887 686l76 1-57 2ZM820 689l59-1-19 2ZM887 695l49-4 83 2-102 3Z"/>
+    <path opacity=".6" d="M817 700l77-1 4 2-35 2ZM909 704l71-3 28 2-78 3ZM847 711l69-3 24 2-39 2ZM885 716l48-1 18 1-38 3ZM789 717l56-1 21 2Z"/>
+    <path opacity=".4" d="M821 725l46-3 61 2-38 2ZM929 733l59-4-14 4ZM847 738l65-3 15 2-34 3Z"/>
+    <path opacity=".25" d="M785 747l102-3-9 4ZM883 752l68-2 14 3-58 1ZM822 765l55-4 5 3ZM764 777l76-3-11 4Z"/>
+  </g>
+
+  <!-- A single sail at anchor. -->
+  <g transform="translate(686 699)">
+    <path fill="var(--point)" d="M-23-1q23 2 44-1l-6 5-28 1Z"/>
+    <path fill="var(--boat)" d="M2-46V-5h-21Q-6-23 2-46ZM5-37Q9-26 18-6H5Z"/>
+    <path opacity=".37" fill="var(--boat)" d="M-13 7l28-1-6 3H-7ZM-10 12l18-1-9 3ZM-8 17l13 1-6 2Z"/>
+  </g>
+
+  <!-- The near point and its wind-shaped pines. -->
+  <path fill="var(--bluff)" d="M0 589l45 25 33 8 28 14 14-3 25 11 27 2 50 17 22 1 34 9 98 4 120 18-496 5Z"/>
+  <path fill="var(--point)" d="M0 620l56 25 23-2 20 11 44 12 45 4 18 8 36 2 24 11 29 1 19 11 34 2 20 7 65 6 18 6-136 2-91-6-68 5L0 710ZM1680 536l-44 16-21 26-23 10-14 19-39 22-46 10-9 10-30 6-18 15-22 6-43 22-103 29 412 26Z"/>
+  <g fill="var(--pine)">
+    <use href="#pine" transform="translate(10 702) scale(2.4 3.2)"/>
+    <use href="#pine" transform="translate(36 699) scale(1.7 2.2)"/>
+    <use href="#pine" transform="translate(63 709) scale(2 2.5)"/>
+    <use href="#pine" transform="translate(88 710) scale(1.4 1.8)"/>
+    <use href="#pine" transform="translate(111 708) scale(1 1.25)"/>
+    <use href="#pine" transform="translate(126 716) scale(1.3 1.7)"/>
+    <use href="#pine" transform="translate(148 718) scale(.8 1.15)"/>
+    <use href="#pine" transform="translate(163 715) scale(.6 .89)"/>
+    <use href="#pine" transform="translate(183 721) scale(.87 1.1)"/>
+    <path d="M0 665l47 6 37 14 22-1 29 10 18 3 34 14 31 1 14 13 43 2 15 8 37 4 25 10 56 6 27 8-28 3-102-3-18 4-31-5-96 11-36 17-64 4-60 17Z"/>
+    <path d="M1680 575l-33 14-6 18-51 26-9 18-39 12-36 29-73 7-48 21-77 2-51 12-65 6-71 21-113 4-104 23-104 13-77 19h957Z"/>
+  </g>
+  <path fill="var(--point)" d="M0 760l58-9 49 1 43-6 140 12 49 20 94 7 50 10 51 5 124 20H0Z"/>
+  <path fill="var(--pine)" d="M0 774l82-15 18 4 23-3 81 4 33 12 57 3 41 14 48 7 78 6 53 14H0Z"/>
+</svg>

@@ -1,0 +1,10 @@
+/output/
+/review/
+/blender/plates/
+/blender/previews/
+/blender/rebuilt/
+/blender/native/
+*.blend
+*.blend[0-9]*
+__pycache__/
+*.pyc

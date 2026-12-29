@@ -1,32 +1,13 @@
-# LidPilot launch film
+# LidPilot films
 
-The Remotion project in [`film/`](film/README.md) produces a 42-second product
-film in landscape and vertical formats. The story uses original vector laptop
-animation and one ElevenLabs narration take, with a short visual lead-in and an
-end-card hold. The film uses the owner's approved ElevenLabs take 1; final
-playback review remains pending. The voice direction is young male, calm,
-understated, and natural, with narration only.
-Social compositions burn in synchronized narration captions; web video keeps
-captions in a toggleable WebVTT track to avoid duplicate text.
+## One last build
 
-The sequence is: a lecture screen dims; a local build's progress pauses as the
-illustrated lid closes; LidPilot appears in its native panel; Keep Screen On
-supports the reading scene; Keep Mac Running carries the task line forward with
-the illustrated lid closed; Follow Lid connects the two; actual session
-controls show the timer, Off state, and stop action; the film closes on the
-free, open-source app and `lidpilot.app`. The task-line artwork is illustrative
-and does not claim task detection or completion.
+The [current 27-second website film](one-last-build/DIRECTOR.md) uses six connected shots, a Blender notebook, LidPilot’s own coastal artwork and real native panel captures from an isolated fixture. It shows a manual timer and a separate local Codex example. The voice comes from a single approved ElevenLabs take. The effects and sound bed are original.
 
-Native panel source images are exact copies of the captures in
-`website/assets/`; keep them unaltered. The views were staged in isolated Debug
-controls. This provenance is recorded here rather than added as marketing copy
-or overlaid on the images. The film is product presentation, not
-hardware-validation evidence. Its generated WebVTT captions and plain-text
-transcript follow the timed narration. When embedded, keep playback user-started
-with no autoplay, `preload="none"`, and pause it when the page is hidden.
+The [source list](one-last-build/SOURCE.txt) and [Blender guide](one-last-build/blender/README.md) cover the portable project. The voice recording, full-resolution exports, editable scene and rendered plates stay in private production storage. The [site](../website/README.md) uses the narrated web encode, poster, optional captions and descriptive transcript.
 
-Full-size masters and Remotion render/cache files are ignored. Review the new
-masters, short preview, poster, captions, transcript, and source inputs before
-updating the website or public deliverables. Preserve the existing
-`Deliverables/LidPilot-Introduction-20260926` exports while the rewrite is under
-review.
+## Earlier Remotion project
+
+The project in [film/](film/README.md) retains the earlier launch compositions and their original panel captures. It includes a 42-second landscape and vertical production and the previous 41-second web cut. Those frozen native panels were staged with isolated Debug controls. Their inputs are independent of later website screenshots. The original 42-second compositions use narration take 1 and a three-second visual lead-in. The [Homebrew edit](film/LAUNCH_CANDIDATE.md) uses its own selected recording. Keep the earlier source and delivery archives, including `Deliverables/LidPilot-Introduction-20260926`, when revisiting that work.
+
+Both productions use staged app views. Physical sleep, helper and display behavior have separate [hardware validation](../docs/HARDWARE_VALIDATION.md).

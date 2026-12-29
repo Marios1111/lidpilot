@@ -42,10 +42,13 @@ tap at `04e46f9` were rechecked on December 29.
   signatures. Current screenshots, typography and responsive interactions
   passed offline review. Simulated clipboard Success is the preview default.
   The live implementation still requires a successful clipboard response.
-- The six-shot, 27-second picture and one Will voice take were approved.
-  The 4K master rebuilt byte for byte from the retained Blender renders.
-  One ElevenLabs recording is saved under `narration/` in Deliverables.
-  Finish the sound, captions and web checks without generating a new take.
+- The [27-second film](media/one-last-build/DIRECTOR.md) uses the approved
+  picture and the one approved Will take. No more speech generation is
+  needed. The 4K and 1080p picture rebuilt byte for byte. All three
+  narrated exports passed frame, audio and caption checks. Deliverables
+  holds the private take in `narration/`, editable scene and 95 plates in
+  `film-production/`, and 30 verified deliverables in `final-film/`.
+  Keep the web encode, poster, transcript and WebVTT together.
 - The owner's latest instruction is to leave the installed Mac untouched
   until their work is finished and they say so. Wait for explicit approval
   before replacement, helper or power changes and each physical procedure.
