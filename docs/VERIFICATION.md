@@ -1,5 +1,62 @@
 # LidPilot verification
 
+## Published 2.0.5 build 26 · December 29, 2026
+
+[GitHub Release v2.0.5](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.5)
+uses source `c9f00b0294521c9a344b3049980c1b898f8beb34`.
+The [macOS 15 CI job](https://github.com/Marios1111/lidpilot/actions/runs/52549836614)
+passed all 14 steps, including Debug and optimized Release builds, 181
+runtime tests, 36 core tests, 31 app tests, the overlapping 185-test
+profiling suite and two report tests. Agent Tasks remains experimental.
+The [release scope below](#205-build-26--release-scope--december-29-2026)
+explains the one-release acceptance of earlier Mac evidence.
+
+- **Packages.** Apple accepted the app and DMG. The staple added one
+  ticket to the 133 original entries. Gatekeeper accepted the export,
+  DMG, mounted app and extracted ZIP app. All three apps had identical
+  bytes, file modes and symlinks. The public DMG is 4,796,078 bytes with
+  SHA-256 `9ad97661b8c5fabc4d63d18dc1c4a3760af2fed9050a18a6d9b874290edfa281`.
+  The ZIP is 4,503,232 bytes. All five [release files](../website/updates/manifest.json)
+  matched after download from the draft and again over anonymous HTTPS.
+- **Updates.** The appcast, notes and full ZIP signatures verified.
+  The feed carries a single `com.lidpilot.app` channel ID. The ZIP
+  verified against the keys embedded in builds 24 and 26. The Sparkle
+  2.10.0 and 2.11.1 comparators in those two apps recognized 26 as newer
+  and passed reverse and equality checks. No updater ran.
+- **Homebrew.** A disposable Homebrew prefix at `e95048d` installed the
+  released 2.0.4 DMG, upgraded it to 2.0.5 with the generated cask,
+  removed it, then installed 2.0.5 from scratch and removed it again.
+  Both paths verified the receipt, app, CLI, helper and Apple checks.
+  Both removals cleared the app, receipt and cask trust. Homebrew
+  rejected an untrusted dry run. The fully qualified install succeeded
+  without prior item trust. A separately trusted dry run also passed.
+  The old literal URL failed audit. Version interpolation alone resolved
+  it without changing the resolved URL or dropping the checksum. The
+  generated 2.0.5 cask passed style and audit. No app was launched.
+- **Size and CLI.** The sum of regular files grew from 8,061,640 to
+  8,369,221 bytes (+3.8%). In two A–B–B–A series of signed `--help`
+  launches with private homes, 32 retained observations per build gave
+  median elapsed times of 12.46 and 11.94 ms, CPU times of 8.86 and
+  8.48 ms and peak RSS of 4.88 and 4.38 MiB. Output matched byte for
+  byte. See [measurements and limitations](validation/2026-12-26-performance.md).
+
+### Coverage through publication
+
+The signed revision has 311 tracked paths and 27,312 lines across 180
+first-party files. With the verified website promotion there are 27,322
+lines across those 180 files. The new notes replace the 16-line 2.0.4
+notes in the single-release feed. The previous bytes remain in Git and
+the previous release. The RC route did not change.
+
+| Reviewed release files | Range | Git blob |
+| --- | ---: | --- |
+| ☑ `Version.xcconfig` | 1–21 | `5cace9631b` |
+| ☑ `README.md` | 1–152 | `55375c4a5a` |
+| ☑ `website/index.html` | 1–232 | `96aabcec63` |
+| ☑ `website/updates/LidPilot-2.0.5.md` | 1–25 | `c1ba1a788f` |
+| ☑ `website/updates/appcast.xml` | 1–22 | `10d9a440c2` |
+| ☑ `website/updates/manifest.json` | 1–32 | `73c47736d7` |
+
 ## 2.0.5 build 26 · release scope · December 29, 2026
 
 **The owner approved release using the earlier Mac evidence. No new
@@ -20,18 +77,17 @@ the operator's decision. No physical gate below has been given a new pass.
   management, CLI supervision, history, UI and Sparkle changed since
   2.0.4. The [automated and private package evidence](validation/2026-12-26-audit.md)
   covers these changes within its documented limits. The product source
-  is unchanged from RC1 `7c3e4a8`. The stable build number, distribution
-  channel, notes, signatures and tickets must be checked separately.
+  is unchanged from RC1 `7c3e4a8`. The stable build, channel, notes,
+  signatures and tickets were checked separately.
 - **Still untested on this build.** Physical lid, panel, power and
   brightness transitions, installed helper and watchdog recovery, reboot,
-  real Sparkle replacement, Homebrew upgrade and removal, live provider
+  real Sparkle replacement, installed helper replacement, live provider
   delivery, VoiceOver, hotkeys and the signed ten-minute resource budget.
   See [G1–G6](HARDWARE_VALIDATION.md). Agent Tasks remains experimental.
-- **Publication checks.** Proceed only with successful CI, stable
-  preflight, signatures, notarization, Gatekeeper, full ZIP and feed,
-  public asset checks and the [distribution procedure](RELEASING.md).
-  The previous signed feed and packages remain available for recovery.
-  Do not interrupt a session for an upgrade.
+- **Recovery.** Follow the [distribution procedure](RELEASING.md) and
+  [Homebrew cleanup guide](HOMEBREW.md). A previous feed cannot downgrade
+  an updated app. Preserve signed assets and use a higher signed build
+  for corrections. Do not interrupt a session for an upgrade.
 
 ### Review after the film and website checkpoint
 
@@ -61,9 +117,8 @@ was not measured.
 | ☑ `website/styles.css` | 1–585 | `e5b0f6da6d` |
 | ☑ `docs/RELEASING.md` | 1–252 | `b37d05cfac` |
 
-The Git snapshot above precedes the one-line build increment, stable
-note about test scope and this documentation. The website keeps its
-published downloads until the new release bytes are available to verify.
+This earlier snapshot precedes the one-line build increment, stable note
+about test scope, final promotion and this documentation.
 
 ## Private 2.0.5 RC1 build 25 · earlier checkpoint · December 29, 2026
 

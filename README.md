@@ -12,13 +12,13 @@ Mac menu-bar app.
 
 [Website](https://lidpilot.app/) · [Downloads](https://github.com/Marios1111/lidpilot/releases) · [Support](https://github.com/Marios1111/lidpilot/issues) · [MIT license](LICENSE)
 
-<p align="center"><img src="docs/images/lidpilot-2.0.4.png" alt="LidPilot 2.0.4 with Follow Lid active for one hour, Prevent automatic lock and Agent Tasks" width="370"></p>
+<p align="center"><img src="website/assets/follow-lid.png" alt="LidPilot 2.0.5 with one hour left in Follow Lid. Prevent automatic lock and Agent Tasks are off." width="370"></p>
 
 ## Get LidPilot
 
-Download [**LidPilot 2.0.4**](https://github.com/Marios1111/lidpilot/releases/download/v2.0.4/LidPilot-2.0.4.dmg),
+Download [**LidPilot 2.0.5**](https://github.com/Marios1111/lidpilot/releases/download/v2.0.5/LidPilot-2.0.5.dmg),
 a Developer ID signed, notarized and stapled app for Apple Silicon.
-[Release notes](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.4) ·
+[Release notes](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.5) ·
 [Verification and support boundaries](docs/VERIFICATION.md)
 
 1. Download the DMG from the release page and move **LidPilot.app** to **Applications**.

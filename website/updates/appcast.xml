@@ -3,19 +3,20 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
     <channel>
         <title>LidPilot</title>
+        <sparkle:bundleIdentifier>com.lidpilot.app</sparkle:bundleIdentifier>
         <item>
-            <title>2.0.4</title>
-            <pubDate>Thu, 24 Dec 2026 20:19:39 +0200</pubDate>
+            <title>2.0.5</title>
+            <pubDate>Tue, 29 Dec 2026 17:24:01 +0200</pubDate>
             <link>https://lidpilot.app/updates/appcast.xml</link>
-            <sparkle:version>24</sparkle:version>
-            <sparkle:shortVersionString>2.0.4</sparkle:shortVersionString>
+            <sparkle:version>26</sparkle:version>
+            <sparkle:shortVersionString>2.0.5</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <sparkle:releaseNotesLink sparkle:edSignature="HrXSHHglTciQULfvQZ9NWipxHy2tMRg1mK2HKCLOvjhL4rzySZKnw2UM4GWzmeFst35We5cVLWaUMSy+CtcRCA==" sparkle:length="962">https://lidpilot.app/updates/LidPilot-2.0.4.md</sparkle:releaseNotesLink>
-            <enclosure url="https://github.com/Marios1111/lidpilot/releases/download/v2.0.4/LidPilot-2.0.4.zip" length="4374573" type="application/octet-stream" sparkle:edSignature="duWoGWu5NoXzE+a2iccdxw3OUMgyUGhRiik7BE19xtvMSwwK3gaHqG/AjhxFhcYIkTI25g9OaicW1FyVji1XBA=="></enclosure>
+            <sparkle:releaseNotesLink sparkle:edSignature="6gu545d6ka/LvN9PAL16j1NDu8MevBcPVNiPhMQeRpbcT1uJ4BSoj9A0z+WBjz36Zw9zZB2IJpc89gv4FWZ3AA==" sparkle:length="1406">https://lidpilot.app/updates/LidPilot-2.0.5.md</sparkle:releaseNotesLink>
+            <enclosure url="https://github.com/Marios1111/lidpilot/releases/download/v2.0.5/LidPilot-2.0.5.zip" length="4503232" type="application/octet-stream" sparkle:edSignature="zFIhclvTU62kPpEKAo5rOdYJ8AK3IXhgRDeGQglVJPlAs0hJS7nxnhNqcBtJs+8ZBZfQ0QRhG2XZlfiIVNaSCA=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: oIFcBt39jFWtqKRHiAzGbaGzUptF84aSvDRtETh1bptnRpgzqkprdfNh6pTcVz8bn34bhIBWZ71LstHkRcyRBA==
-length: 1433
+edSignature: S4Kgm2xUTW/o36XgJfqIbtbNVMOFeC2UcEWpbRe5EojyDaFyE4QMV1A0ZOjkLPDUSHEbIewanZBzYJGrNsj8Cw==
+length: 1512
 -->

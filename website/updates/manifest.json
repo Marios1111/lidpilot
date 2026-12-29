@@ -1,32 +1,32 @@
 {
-  "version": "2.0.4",
-  "releaseLabel": "2.0.4",
+  "version": "2.0.5",
+  "releaseLabel": "2.0.5",
   "channel": "stable",
   "hardwareValidation": "approved",
   "profilingEnabled": false,
-  "build": "24",
+  "build": "26",
   "feedURL": "https://lidpilot.app/updates/appcast.xml",
-  "downloadURL": "https://github.com/Marios1111/lidpilot/releases/download/v2.0.4/LidPilot-2.0.4.zip",
+  "downloadURL": "https://github.com/Marios1111/lidpilot/releases/download/v2.0.5/LidPilot-2.0.5.zip",
   "files": [
     {
       "name": "dmg",
-      "path": "LidPilot-2.0.4.dmg",
-      "sha256": "2693f0d9826122c616a65404cec8a02eafd165bffc8bcfca99796b3dcc48dcfa"
+      "path": "LidPilot-2.0.5.dmg",
+      "sha256": "9ad97661b8c5fabc4d63d18dc1c4a3760af2fed9050a18a6d9b874290edfa281"
     },
     {
       "name": "update-archive",
-      "path": "LidPilot-2.0.4.zip",
-      "sha256": "0da4ae4ea2224decf6a453ea4e0c3e49e75557a6e755dcc7d63ae60d7faa6d51"
+      "path": "LidPilot-2.0.5.zip",
+      "sha256": "ff1105058870f532291077fe6fdd622940789905a854d48c05dac48699f6262d"
     },
     {
       "name": "appcast",
       "path": "appcast.xml",
-      "sha256": "c36351614b4a8ee491e06bbf194ac23fdf19bfa3941face3f219612a3e5c5b8b"
+      "sha256": "93d7c7d475322b758f105e02197f6ba3e428147a2354952e7da29fc29dbffdc3"
     },
     {
       "name": "release-notes",
-      "path": "LidPilot-2.0.4.md",
-      "sha256": "828c91d5dfec47cc3edb42bb30558816cab62eb139aea5e30d6d92088146f2be"
+      "path": "LidPilot-2.0.5.md",
+      "sha256": "f93aa0c306fb5c445b7a5a4640f72bba92b7068614c96e0e6a3354878ee595b6"
     }
   ]
 }

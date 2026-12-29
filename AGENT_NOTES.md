@@ -1,5 +1,24 @@
 # LidPilot continuity
 
+## 2026-12-29 — 2.0.5 build 26 published on GitHub
+
+The [release](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.5)
+uses `c9f00b0`. [CI](https://github.com/Marios1111/lidpilot/actions/runs/52549836614),
+both notarizations, Gatekeeper, signed feed and exact draft and public
+downloads passed. The private ledger is at 26. Preserve all signed
+assets and use a higher build for any replacement. The RC remains private.
+The [verification record](docs/VERIFICATION.md) separates earlier Mac
+evidence from new isolated tests. No physical 2.0.5 pass is claimed.
+
+Both Homebrew installation paths and removals passed in a disposable
+prefix. Uninstall revokes cask trust. Check the directory and receipt
+before trying to load a removed cask. Use the full cask name for a new
+install. Do not touch the live app or its settings. The owner will update
+personally after finishing work and completing the documented cleanup.
+The website promotion contains the exact signed updates, refreshed links
+and README. Deploy from main only, verify the live bytes and then promote
+the tested cask. Keep the unrelated ignore-file edit separate.
+
 ## 2026-12-29 — 2.0.5 stable scope approved using earlier evidence
 
 The owner instructed release after the remaining checks using prior Mac
