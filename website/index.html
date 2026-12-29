@@ -51,7 +51,11 @@
           <p class="requirements">Free for Apple silicon MacBooks running macOS 15 or later.</p>
           <div class="horizon" aria-hidden="true">
             <div class="sun"></div>
-            <img src="assets/coast.svg" alt="" fetchpriority="high">
+            <picture>
+              <source media="(prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none)"
+                      srcset="assets/coast.svg#motion">
+              <img src="assets/coast.svg" alt="" fetchpriority="high">
+            </picture>
           </div>
         </div>
 
