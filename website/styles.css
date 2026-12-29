@@ -26,6 +26,11 @@
 body, h1, h2, h3, p, figure, ol { margin: 0 }
 html { scroll-padding-top: 20px }
 [hidden] { display: none !important }
+/* Reserve the controls’ space while the deferred script loads. */
+@media (scripting: enabled) {
+  .mode-picker[hidden] { display: flex !important; visibility: hidden }
+  [data-copy-command][hidden] { display: grid !important; visibility: hidden }
+}
 img, picture, video { display: block }
 img, video { max-width: 100%; height: auto }
 a {
