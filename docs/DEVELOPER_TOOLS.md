@@ -220,8 +220,9 @@ identifiers, timestamps and power state before sharing a report.
 Settings → Updates selects **Sparkle**, **Homebrew**, or **Manual**.
 Sparkle is the default regardless of install location. Saved choices persist.
 Selecting Homebrew or Manual disables Sparkle checks and installation.
-Choosing Sparkle restores its saved check preference. Follow the
-[Homebrew cleanup procedure](HOMEBREW.md#required-cleanup-before-homebrew-removal-or-replacement)
-before an external upgrade. The app cannot veto another process replacing its
-bundle. See [verification](VERIFICATION.md) for signed-helper, deadline, crash cleanup
+Choosing Sparkle restores its saved check preference. For a
+[Homebrew upgrade](HOMEBREW.md#update-with-homebrew) from 2.0.6 onward,
+choose **Copy Command & Quit** and run the copied command in Terminal after
+the app exits. Hooks and the CLI link stay in place. The app cannot veto
+another process replacing its bundle. See [verification](VERIFICATION.md) for signed-helper, deadline, crash cleanup
 and upgrade evidence.

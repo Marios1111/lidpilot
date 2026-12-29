@@ -242,7 +242,14 @@ repository. Verify the full sequence:
    persistence, safe helper restoration, and no automatic session restart.
 6. Install a valid update, verify the replacement helper identity/protocol/build,
    and verify that the updated app starts Off with preferences preserved.
-7. Run the documented uninstall path only after verified cleanup and helper
+7. Test a Homebrew install with Sparkle as the default. Switch to Homebrew
+   and choose **Copy Command & Quit** while Off. Test a cancelled command,
+   a no-op and a real upgrade. Reopen after each and verify Launch at login
+   and the CLI link are unchanged. Only a previously enabled helper should
+   return. Confirm a fresh Off reply from the new build or a clear approval
+   request. Repeat with the helper disabled. An armed task must block quit
+   preparation without disarming or changing the clipboard.
+8. Run the documented uninstall path only after verified cleanup and helper
    unregistration. Confirm that unrelated macOS settings and other utilities'
    assertions remain unchanged.
 

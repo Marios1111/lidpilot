@@ -167,7 +167,7 @@
           <p id="brew-copy-status" role="status" aria-live="polite"></p>
         </div>
       </div>
-      <p class="before-upgrade"><strong>Replacing an existing install?</strong> Keep the lid open and <a href="#cleanup">finish cleanup</a> before replacing the app, including Homebrew upgrades.</p>
+      <p class="before-upgrade"><strong>Already have LidPilot?</strong> <a href="#cleanup">Update in the app</a>, even if you installed it with Homebrew.</p>
     </section>
 
     <section id="questions" aria-labelledby="questions-title">
@@ -200,14 +200,11 @@
           </details>
           <details>
             <summary>How do I update or remove LidPilot?</summary>
-            <p id="cleanup">Choose your update method in <strong>Settings → Updates</strong>. For in-app updates, turn off Agent Tasks and all sessions, then keep the lid open. LidPilot checks cleanup before installation and starts Off afterward.</p>
-            <p>Before removing or externally replacing the app, including through Homebrew, keep the lid open and follow these steps.</p>
-            <ol>
-              <li>Choose <strong>Turn Off</strong> or <strong>Turn Off All Requests</strong> and wait for cleanup. If you see a warning, <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/RECOVERY.md">resolve recovery first</a>.</li>
-              <li>If uninstalling, <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/DEVELOPER_TOOLS.md">remove any LidPilot hooks and CLI link</a> while the app is still installed. Keep them for upgrades.</li>
-              <li>Disable <strong>Launch at login</strong> in General. In Helper &amp; Recovery, choose <strong>Remove Helper…</strong> if installed and wait for removal.</li>
-              <li>Quit LidPilot normally. Then <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/HOMEBREW.md">upgrade with Homebrew</a>, replace the app or <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/UNINSTALL.md">uninstall it</a>.</li>
-            </ol>
+            <p id="cleanup">Keep the lid open, turn off Agent Tasks and all sessions, then wait for Off. <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/RECOVERY.md">Resolve any recovery warning</a> before continuing.</p>
+            <p><strong>In the app</strong> · Open <strong>Settings → Updates</strong>, select Sparkle and click <strong>Check for Updates</strong>. Sparkle is the default from 2.0.6, including on Homebrew installs. You choose when to install.</p>
+            <p><strong>With Homebrew</strong> · Select Homebrew in the same settings and click <strong>Copy Command &amp; Quit</strong>. Run the command in Terminal and reopen LidPilot. If you don’t see the button, follow the <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/HOMEBREW.md">steps for older installs</a> first.</p>
+            <p>Both methods keep Launch at login as you set it and start LidPilot Off. macOS may ask you to approve the helper again.</p>
+            <p><strong>Removing LidPilot?</strong> Follow the <a href="https://github.com/Marios1111/lidpilot/blob/main/docs/UNINSTALL.md">uninstall guide</a> to remove hooks and the CLI link, disable Launch at login, remove the helper and quit before deleting the app.</p>
           </details>
         </div>
       </div>

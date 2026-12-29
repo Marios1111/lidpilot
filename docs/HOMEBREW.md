@@ -53,7 +53,7 @@ bypass Gatekeeper.
 
 ## Choose an update method
 
-**Sparkle** is the default in this source version, including on Homebrew
+**Sparkle** is the default from 2.0.6 onward, including on Homebrew
 installs. LidPilot keeps an explicit choice of **Homebrew** or **Manual**.
 Versions through 2.0.5 may select Homebrew based on how you installed the app.
 You can switch to **Sparkle** in **Settings → Updates** on those versions too.
@@ -68,17 +68,35 @@ Selecting Homebrew or Manual turns off Sparkle checks and installation.
 The cask retains `auto_updates true` because the app supports in-app updates.
 Use `--greedy` when upgrading it through Homebrew.
 
-After the native cleanup below, update an existing installation with:
+## Update with Homebrew
+
+1. Keep the lid open. Turn off Agent Tasks and all sessions. Wait for Off
+   and resolve any recovery warnings.
+2. On **2.0.6 or later**, select **Settings → Updates → Homebrew → Copy
+   Command & Quit**. LidPilot checks cleanup, temporarily removes an
+   enabled helper and copies the command as it quits. Keep Launch at login,
+   your hooks and the CLI link as they are.
+3. **If your current version has no button**, complete the [older
+   replacement steps](#required-cleanup-before-homebrew-removal-or-replacement)
+   first. The version you are leaving determines which steps you need.
+4. Only after LidPilot quits, run the command in Terminal.
 
 ```sh
-brew update
-brew upgrade --cask --greedy Marios1111/tap/lidpilot
+brew update && brew upgrade --cask --greedy Marios1111/tap/lidpilot
 ```
 
-Open LidPilot after replacement. It starts Off; enable its helper again for
-closed-lid modes and restore Launch at login if desired.
+Reopen LidPilot even if Homebrew says it is already up to date or the
+command failed. After **Copy Command & Quit**, the app starts Off and tries
+to restore the helper only if it was previously enabled. macOS may request
+approval. Check **Helper & Recovery** before using closed-lid modes. If
+you removed the helper or disabled Launch at login by hand on an older
+version, re-enable them yourself if desired.
 
 ## Required cleanup before Homebrew removal or replacement
+
+Follow this section for uninstall, reinstall, manual replacement or an
+upgrade from an older app without **Copy Command & Quit**. For a regular
+upgrade starting on 2.0.6 or later, use the button above.
 
 Homebrew's supported cask uninstall hooks cannot enforce LidPilot's app-owned
 cleanup. The available official `uninstall_preflight_steps` are declarative

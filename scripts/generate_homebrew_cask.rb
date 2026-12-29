@@ -138,12 +138,13 @@ module HomebrewCaskGenerator
         app "LidPilot.app"
 
         caveats <<~EOS
-          Keep the lid open. Turn off Agent Tasks and all sessions. Wait for Off
-          and resolve any recovery warning. For uninstall only, remove LidPilot
-          hooks and the CLI link while the app is installed. Keep them for upgrades.
-          Disable Launch at login. In Settings → Helper & Recovery, remove the helper
-          if installed and wait for confirmation. Quit LidPilot before replacement
-          or removal. Homebrew cannot perform this cleanup for you.
+          Keep the lid open. Turn off Agent Tasks and sessions. Wait for Off.
+          Sparkle is the default, including for Homebrew installs. To upgrade
+          with Homebrew from 2.0.6 or later, use Settings → Updates → Homebrew →
+          Copy Command & Quit. Run the command in Terminal, then reopen LidPilot.
+          For older versions, reinstall or removal, follow the cleanup guide
+          before replacing the app. Remove hooks and the CLI link only to uninstall.
+          https://github.com/Marios1111/lidpilot/blob/main/docs/HOMEBREW.md
         EOS
       end
     CASK

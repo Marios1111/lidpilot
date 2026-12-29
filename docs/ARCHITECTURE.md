@@ -39,7 +39,7 @@ flowchart LR
 | `HelperEngine` | Lease ownership, generation checks, fixed mutation ordering, watchdog decisions, and recovery status | Network access, prompts, update installation, or arbitrary root commands |
 | `PMSetDriver` | Fixed read/write operations and a five-second child-process bound | Caller-selected executable, arguments, shell, or `sudo` |
 | `RecoveryJournal` | Root-owned durable intent and confirmed cleanup record | Client-selected locations or silent conflict resolution |
-| `UpdateCoordinator` | Sparkle discovery and a barrier around installation-capable checks | Restarting a session or installing while cleanup is uncertain |
+| `UpdateCoordinator` | Sparkle discovery, Homebrew handoff and a shared barrier before replacement | Restarting a session or installing while cleanup is uncertain |
 
 ## Session and clock model
 
@@ -267,13 +267,22 @@ Homebrew and manual ownership disable Sparkle discovery and installation
 callbacks while retaining interrupted-update cleanup. An external package
 manager cannot be vetoed by the app.
 
-`UpdateCoordinator` uses one standard Sparkle controller. Both automatic and
-manual checks wait until Off. The install-capable callback rejects installation unless the app is Off, the update barrier is held, the lid
-is open, assertions are off, and helper registration is absent or known stale.
-For a manual check it holds the barrier, performs verified cleanup, unregisters
-the helper, records interrupted-update state, and restores the helper after a
-cancelled/no-update cycle. An interrupted staged update keeps the barrier until
-the user resolves it. A committed update restarts the new app Off.
+`UpdateCoordinator` uses one standard Sparkle controller. Automatic discovery
+waits until Off. Installation requires a prepared manual check. Sparkle and
+the user-initiated Homebrew handoff both exclude starts and armed Agent
+Tasks. They require a fresh Off reply from an enabled helper, released
+assertions, an open lid and unchanged registration before unregistering.
+The coordinator saves the old build and whether the helper was enabled
+before removal. An interrupted staged Sparkle update keeps the barrier
+until resolved. A committed update restarts the new app Off.
+
+Only the prepared Homebrew quit can copy a fixed command. The termination
+delegate checks the barrier, lid, assertions and registration again before
+copying. The user runs the command. An aborted handoff, a cancelled Sparkle
+cycle and relaunch after a Homebrew upgrade (including a no-op) restore an
+enabled helper. The barrier stays up during the new helper handshake. A
+failure leaves a repair hint. The application never invokes brew, changes
+the login item or re-arms a session during the handoff.
 
 Signed archives, feed/notes, Developer ID identities, notarization, real helper
 replacement, and an update smoke test remain release gates. See

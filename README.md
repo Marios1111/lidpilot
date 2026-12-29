@@ -101,7 +101,7 @@ Off does not override them or guarantee the whole Mac is asleep.
 
 ## Updates and uninstalling
 
-**Sparkle** is the default in this source version, including for Homebrew
+**Sparkle** is the default starting with 2.0.6, including for Homebrew
 installs. A saved choice of **Homebrew** or **Manual** still takes priority.
 On 2.0.5 and earlier, Homebrew installs may default to Homebrew. Choose
 **Settings → Updates → Sparkle** to switch to in-app updates.
@@ -111,7 +111,15 @@ Keep the lid open, turn off Agent Tasks and all sessions, then select
 handles the helper and restarts Off. Leave Launch at login as you prefer.
 Use one updater per release.
 
-Before removing or externally replacing LidPilot:
+Prefer Terminal? Starting with 2.0.6, choose **Settings → Updates → Homebrew**
+and **Copy Command & Quit** while Off with the lid open. Paste the command
+in Terminal, run it once, then reopen LidPilot. It restores a previously
+enabled helper and leaves Launch at login alone. macOS may ask for approval.
+
+### Uninstall, manual replacement and older Homebrew upgrades
+
+Use these steps for removal, reinstall or manual replacement, and for
+a Homebrew upgrade **from 2.0.5 or earlier** without the new button.
 
 1. Keep the lid open, turn off Agent Tasks and all sessions, and wait for confirmed cleanup.
 2. For an uninstall, [remove your LidPilot hooks and CLI link](docs/DEVELOPER_TOOLS.md) while the app is installed. Keep them for upgrades.
@@ -119,8 +127,7 @@ Before removing or externally replacing LidPilot:
 4. If the helper is registered, choose **Remove Helper…** in **Helper & Recovery** and wait for removal.
 5. Quit LidPilot, then remove or replace the app.
 
-This also applies before Homebrew uninstall, reinstall, or an upgrade that
-replaces the app. Resolve recovery warnings first. See [Uninstall](docs/UNINSTALL.md),
+Resolve recovery warnings first. See [Uninstall](docs/UNINSTALL.md),
 [Recovery](docs/RECOVERY.md), and [Homebrew](docs/HOMEBREW.md).
 
 ## Build and contribute

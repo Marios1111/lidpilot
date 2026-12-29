@@ -126,12 +126,16 @@ macOS sleep only after assertions are Off and helper ownership is not pending.
 If either check fails, it does not repeatedly request sleep and leaves the app
 in Recovery required.
 
-The update coordinator uses the same cleanup boundary. An installation-capable
-manual check holds an update barrier, releases assertions and helper ownership,
-requires an open lid, unregisters the helper, and preserves interrupted-update
-state. Cancellation/no-update restores the helper only after the barrier is
-safe; a committed update launches the new app Off. See
-[`RELEASING.md`](RELEASING.md) for signed packaging gates.
+Both update methods wait for Off, verify helper cleanup and require an
+open lid. Sparkle keeps new sessions blocked if a staged installation
+was interrupted. Choose **Check for Updates…** to finish it.
+
+If you used **Copy Command & Quit** for Homebrew, reopen the app even if
+the command failed or you decided to skip the upgrade. It starts Off and
+tries to restore a previously enabled helper. If macOS requests approval
+or the helper needs attention, open **Settings → Helper & Recovery**.
+Check the helper status before using closed-lid modes. See
+[Homebrew](HOMEBREW.md) and [release gates](RELEASING.md).
 
 ## Uninstall and maintainer help
 
