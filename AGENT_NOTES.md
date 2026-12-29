@@ -1,6 +1,6 @@
 # LidPilot continuity
 
-## 2026-12-29 — 2.0.6 build 27 published on GitHub
+## 2026-12-29 — 2.0.6 build 27 published and verified
 
 [Source `3494a41`](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.6)
 passed [CI](https://github.com/Marios1111/lidpilot/actions/runs/52600434623),
@@ -17,11 +17,21 @@ the command on the final quit decision and never runs brew. On relaunch,
 including after a no-op, the app verifies the helper before allowing new
 sessions. A late Sparkle completion cannot undo a committed install.
 
-The isolated AppKit quit and relaunch tests used simulated services.
-In separate hosts, both older Sparkle versions recognized the signed
-update and build 27 reported itself current. Installed helper replacement
-and a real in-app installation remain untested. The signed Pages and
-Homebrew rollouts are verified separately from the GitHub download.
+The AppKit quit and relaunch tests used simulated services. On both the
+staged and live feeds, isolated hosts using the frameworks from 24 and 26
+found 27, while 27 reported itself current. A separate Homebrew prefix
+passed both direct upgrades, a fresh install and three removals. Wait for
+a cold Homebrew index to finish before starting a time-limited dry run.
+
+[Pages](https://github.com/Marios1111/lidpilot/actions/runs/52609743280)
+deployed `54f1baa` after dev and main CI. All 23 public site responses
+matched. The [tap](https://github.com/Marios1111/homebrew-tap/commit/e93c22cdaf4c5358eae1eb68bcdebf5d16e702d1)
+at `e93c22c` serves the tested cask. Delivery is complete. Any new
+correction requires a higher build. A feed change will not downgrade
+installed clients. The working installation was untouched. Installed
+helper replacement, a full in-app installation and the physical tests
+remain unverified. When upgrading LidPilot 2.0.5 or earlier through
+Homebrew, prepare manually once. The button is available from 2.0.6.
 
 ## 2026-12-29 — 2.0.5 build 26 published and verified
 

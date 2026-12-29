@@ -42,6 +42,39 @@ The release has 24 changed paths, including documentation and tests.
   pixels, including keyboard use, dark mode, reduced motion and a layout
   without JavaScript. Homebrew style and audit passed in an isolated prefix.
 
+### Stable distribution checks
+
+The [website revision](https://github.com/Marios1111/lidpilot/commit/54f1baa4e5473deabe1aee5cb68c6a0cd74f55c9)
+passed all 14 macOS CI steps on [dev](https://github.com/Marios1111/lidpilot/actions/runs/52607595545)
+and [main](https://github.com/Marios1111/lidpilot/actions/runs/52608495567).
+[Stable Pages](https://github.com/Marios1111/lidpilot/actions/runs/52609743280)
+verified the public assets before deploying. Application and RC files
+matched the signed revision. The published tree had 311 tracked paths,
+including 180 first-party files and 27,686 lines in that scope.
+
+- **Live Sparkle discovery.** The same temporary hosts checked the
+  [public feed](https://lidpilot.app/updates/appcast.xml) over HTTPS.
+  Sparkle 2.10.0 on the build 24 fixture and 2.11.1 on the build 26
+  fixture each reported 27 available. The 27 fixture reported current.
+  Each validated the signature, version, ZIP URL and length and notes URL.
+  No installed app or updater ran a replacement.
+- **Homebrew.** A separate Homebrew prefix at `e95048d` upgraded the
+  public 2.0.4 and 2.0.5 packages directly to 2.0.6. A fresh installation
+  and all three removals passed. Each upgrade used a temporary app folder
+  and `--no-quit`. The app, CLI, helper and receipt matched. Gatekeeper
+  and the ticket checks passed. The first dry run timed out during index
+  setup, before replacement. The test checkout was completed and all
+  9,403 index paths verified before retrying. The [tap revision](https://github.com/Marios1111/homebrew-tap/commit/e93c22cdaf4c5358eae1eb68bcdebf5d16e702d1)
+  matched the tested cask by branch, commit and GitHub API. The installed
+  app, tap and receipt fingerprints were unchanged during the tests.
+- **Web delivery.** All 23 public responses matched the source files.
+  Chrome verified both download links, release notes, upgrade instructions,
+  keyboard mode switching and copy feedback with a simulated clipboard.
+  The film played, loaded ten captions and sought to 22.3 seconds on
+  desktop and mobile. The 320-pixel layout worked without JavaScript.
+  The server returned the correct first 1,024 video bytes with HTTP 206.
+  The unused root appcast remained absent.
+
 ## 2.0.6 build 27 · release scope · December 29, 2026
 
 The owner separately approved this release without new device testing.
