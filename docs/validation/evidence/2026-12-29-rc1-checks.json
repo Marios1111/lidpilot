@@ -1,0 +1,195 @@
+{
+  "dateUTC": "2026-12-29",
+  "version": "2.0.5",
+  "build": 25,
+  "channel": "private RC1",
+  "hardwareValidation": "pending",
+  "source": "7c3e4a8dcf5236adfdcd5fdbc3cf0c2d5b6623b2",
+  "tree": "c41313398b42bfbe3d7f2b45b57591f4c12ed642",
+  "baseline": "8b6effb5bdab923124be784f32f261014ad46260",
+  "host": {
+    "os": "macOS 27.4",
+    "osBuild": "26D5036l",
+    "developerTools": "Xcode 27.0 beta 27A5252f",
+    "target": "arm64 macOS 15.0"
+  },
+  "coverage": {
+    "tracked": 277,
+    "firstPartyFiles": 157,
+    "firstPartyLines": 25006,
+    "changedOrNewFirstPartyFiles": 59,
+    "checkedPerformanceCells": 148
+  },
+  "passed": {
+    "runtime": 181,
+    "core": 36,
+    "appHostless": 31,
+    "profileIncludingOverlappingTests": 185,
+    "analyzer": 2,
+    "mockScreens": 55,
+    "sustainedHooksSeconds": 65,
+    "isolatedHookFileCases": 6,
+    "simulatedCopyWrites": 5,
+    "copyFrames": 28
+  },
+  "packageInputs": "6d6feb7, byte-identical across SwiftPM and analyzer inputs at 7c3e4a8",
+  "childRehearsal": {
+    "source": "dffe35065e1e0f70a628eca9a494906d143a55fc",
+    "subsequentChange": "Power footer text only",
+    "parallelChildrenPerBatch": 8,
+    "batches": 6,
+    "totals": {
+      "SubagentStart": 48,
+      "PreToolUse": 48,
+      "SubagentStop": 48
+    },
+    "preservedDeadline": true,
+    "off": true,
+    "scratchRemoved": true
+  },
+  "configFixtures": [
+    {
+      "provider": "codex",
+      "version": "0.154.0",
+      "seed": "missing",
+      "eventCount": 10,
+      "result": "PASS"
+    },
+    {
+      "provider": "codex",
+      "version": "0.154.0",
+      "seed": "unrelated-keys",
+      "eventCount": 10,
+      "result": "PASS"
+    },
+    {
+      "provider": "codex",
+      "version": "0.154.0",
+      "seed": "existing-handlers",
+      "eventCount": 10,
+      "result": "PASS"
+    },
+    {
+      "provider": "claude",
+      "version": "2.1.112",
+      "seed": "missing",
+      "eventCount": 11,
+      "result": "PASS"
+    },
+    {
+      "provider": "claude",
+      "version": "2.1.112",
+      "seed": "unrelated-keys",
+      "eventCount": 11,
+      "result": "PASS"
+    },
+    {
+      "provider": "claude",
+      "version": "2.1.112",
+      "seed": "existing-handlers",
+      "eventCount": 11,
+      "result": "PASS"
+    }
+  ],
+  "simulatedCopy": {
+    "firstFrameWithSettledSuccessMS": 263,
+    "lastTimeoutCleared": true,
+    "belowHeaderIdentical": true,
+    "scope": "Mock clipboard sink and offscreen AppKit. Time includes snapshot scheduling. No real clipboard or physical feedback measurement."
+  },
+  "bundleSizes": {
+    "published24": {
+      "executableBytes": {
+        "app": 1579008,
+        "helper": 804624,
+        "cli": 821552
+      },
+      "contents": {
+        "files": 65,
+        "directoriesIncludingRoot": 63,
+        "symlinks": 6,
+        "regularFileBytes": 8061640
+      }
+    },
+    "private25": {
+      "executableBytes": {
+        "app": 1737984,
+        "helper": 856160,
+        "cli": 873120
+      },
+      "contents": {
+        "files": 65,
+        "directoriesIncludingRoot": 63,
+        "symlinks": 6,
+        "regularFileBytes": 8369216
+      }
+    }
+  },
+  "apple": {
+    "submissionApp": "Accepted",
+    "submissionDMG": "Accepted",
+    "staplerAndGatekeeper": [
+      "export",
+      "DMG",
+      "mounted app",
+      "ZIP app"
+    ],
+    "exportInventoryAfterStapleSHA256": "d92b8a71ca6d433e84ba87442a9e8a9236b3606c7786c7c87c6eb743ad0312e0",
+    "detachedReadOnlyDMG": true
+  },
+  "packages": {
+    "LidPilot-2.0.5-rc.1.dmg": {
+      "bytes": 4795991,
+      "sha256": "e4b6ffdd2864511f725d49a72a4a75e31871ad6e5a1717056a892b78dae14aa6"
+    },
+    "LidPilot-2.0.5-rc.1.zip": {
+      "bytes": 4503220,
+      "sha256": "d462b6fc9be52c14f888ae9c4748389e4632bfc12ed98708e7beba148c818294"
+    }
+  },
+  "fileRehearsal": {
+    "builds": [
+      24,
+      25,
+      24
+    ],
+    "missingReplacementRecovered": true,
+    "uninstallLeftEmptyScratchApplications": true,
+    "syntheticSettingsPreserved": true,
+    "realInstallation": false
+  },
+  "published": {
+    "app": "2.0.4",
+    "build": 24,
+    "tagCommit": "9f4260849150e2382712327d49144ae96294122f",
+    "tap": "04e46f97e636b32f330517173378561c77c51382",
+    "stableFeedMatches": true,
+    "stableArtifactsVerified": true
+  },
+  "limits": [
+    "No signed RC launch or installation",
+    "No physical power tests or G1–G6 acceptance",
+    "No hosted CI or publishing",
+    "Independent component benchmarks are from the preceding source revisions recorded in 2026-12-26-measurements.json"
+  ],
+  "sparkle": {
+    "packageCheck": "pending",
+    "publication": false,
+    "standaloneZipVerifiedWithBuilds": [
+      24,
+      25
+    ]
+  },
+  "websiteRefresh": {
+    "source": "22e7f95b8d0511e2c28095c3558eb695d66ed1d6",
+    "nativeCaptures": 4,
+    "modeStatesInChrome": 12,
+    "widthsCSSpx": [
+      320,
+      390,
+      1280,
+      1440
+    ],
+    "stableReleaseSignatureAndHashCheck": true
+  }
+}

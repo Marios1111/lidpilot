@@ -1,27 +1,31 @@
 # LidPilot verification
 
-## Private RC1 follow-up · paused December 29, 2026
+## Private 2.0.5 RC1 build 25 · December 29, 2026
 
-At `5c650bd`, the clean Debug build, 31 app tests and 55 mock previews
-passed on macOS 27.4. A delayed child then reproduced an unwanted hold
-while its parent awaited the helper. The correction at `a8878a5` passed
-eight focused tests in two suites, including both new interleavings.
-Rebuild and retest the integrated candidate before signing. Build 25
-has not been submitted to Apple. Public distribution remains at build 24.
-See the [paused handoff](../AGENT_NOTES.md) for the next gates.
+**Stable release on hold.** The app and DMG at
+`7c3e4a8dcf5236adfdcd5fdbc3cf0c2d5b6623b2` were signed and accepted
+by Apple. Both tickets, both distributed app payloads and Gatekeeper
+passed. The standalone ZIP signature verified against the public keys
+embedded in builds 24 and 25. Sparkle feed signing awaits macOS Keychain.
+The signed feed, notes and final private manifest are still pending.
 
-## Private 2.0.5 RC1 build 25 · paused December 27, 2026
+The [engineering audit](validation/2026-12-26-audit.md) includes the
+[coverage checklist](validation/2026-12-26-coverage.md),
+[performance results](validation/2026-12-26-performance.md),
+[public distribution checks](validation/2026-12-26-distribution.md),
+[RC evidence](validation/evidence/2026-12-29-rc1-checks.json) and rollback plan.
+The clean Debug and Release builds, 31 app tests, 181 runtime tests,
+36 Core tests, 185 overlapping profiling tests, two analyzer tests, 55
+native mock screens, six hook fixtures, 65-second hook run and 144
+parallel child events passed. Simulated file placement, a failed replacement,
+rollback and removal passed in a disposable directory.
 
-Local source `5c650bd1aaa7e7344500117c807e938a7669a898` passed the
-private RC preflight, clean Debug build, 31 app tests, six hook fixtures,
-the sustained 65-second mock CLI run, static checks and public stable
-asset verification. The unchanged package inputs passed 180 runtime,
-36 Core, 184 profiling-enabled tests and two analysis checks at `e66cccd`.
-See [coverage](validation/2026-12-26-coverage.md),
-[measurements](validation/2026-12-26-performance.md) and
-[the handoff](../AGENT_NOTES.md). The final clean Release build, integrated
-native previews, signing, notarization, install and hardware acceptance
-remain pending. No new version is available through Homebrew or Sparkle.
+The live site, tap and [public release](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.4)
+still describe 2.0.4 build 24. Stable signatures and assets were checked
+again on December 29. No RC was installed or published. The owner has
+deferred work on the installed Mac. [G1–G6](HARDWARE_VALIDATION.md),
+signed resource and accessibility checks, actual upgrades, hosted CI and
+stable build 26 remain open. See [the handoff](../AGENT_NOTES.md).
 
 ## Published 2.0.4 build 24 · checked December 26, 2026
 

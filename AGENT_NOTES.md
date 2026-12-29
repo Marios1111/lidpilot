@@ -1,135 +1,62 @@
 # LidPilot continuity
 
-## 2026-12-29 — Paused again at the owner's request
+## 2026-12-29 — Private RC1 notarized, hardware acceptance deferred
 
-Wait for the owner to resume. No audit jobs are running. The last code
-commit is `a8878a5c4d27d0b8a9a158588e98ba5773d28353` on local `dev`.
-The checkpoint commit only updates records and corrects two rounding
-errors in the performance tables. The existing `.gitignore` edit remains
-separate. No signing, notarization submission, installation, power change,
-push, merge, tag or publication occurred in this pass.
+Local `dev` started at `8b6effb`. Signed product revision
+`7c3e4a8dcf5236adfdcd5fdbc3cf0c2d5b6623b2` is fixed at 2.0.5 RC1
+build 25. Docs at `b008037` and website captures at `22e7f95` leave
+the binary unchanged. Keep the pre-existing three-line `.gitignore`
+edit separate. No push, merge, tag, publication or change to the installed
+app, hooks, user settings or power policy. Stable 2.0.4 build 24 and the
+tap at `04e46f9` were rechecked on December 29.
 
-- The independent checker matched all 277 checklist entries at `5c650bd`.
-  The new runtime and regression diff was read separately. Update the
-  coverage ranges at the eventual candidate revision. Eight focused
-  tests in two suites passed on the exact `a8878a5` runtime and test files.
-  The clean build, 31 app tests and 55 native states below predate that fix.
-- The restored site passed 80 offline browser checks across 16 production
-  and five preview widths. The preview defaults to simulated Success.
-  Verified copies of the website preview, native index, proposed copy
-  patch, evidence cross-check, red/green logs and package checker are in
-  `../Deliverables/LidPilot-Engineering-Audit-20261229`. The two
-  optional Agent Tasks copy refinements have not been applied.
-- On resumption verify HEAD, disk, host load and changes since this point.
-  Start a fresh isolated clone at the chosen new revision. The retained
-  `rc25/source` still points at `5c650bd`. Run the full integrated
-  Swift and Xcode checks, mock UI and synthetic CLI tests, then renew
-  private RC preflight. Existing identity, public key, Apple access and
-  the old build 24 ticket checked out. No candidate archive exists.
-  Use the repository release driver with the private RC consent flag
-  only. The earlier temporary stage driver is gone. Hardware acceptance,
-  final audit, storyboard, picture, ElevenLabs and site film remain pending.
-
-- The checkout moved under `coding mac/side projects/LidPilot/LidPilot`.
-  The December 26 temporary folder and its old sibling deliverables are absent.
-  Keep the signed artifacts in ignored `release-private` and the audit
-  handoff under the current parent project. The new private scratch
-  directory is `/private/tmp/lidpilot-audit-20261229`.
-- `6182fc4` still matched local dev on resumption. All 277 paths and
-  ranges checked against `5c650bd`. On macOS 27.4, 31 hostless app
-  tests and all 55 native mock captures passed at that revision.
-- The new pending-parent test failed three checks before the correction.
-  A late sibling kept an unconfirmed lease alive after the parent and
-  known child stopped. Confirmation now follows successful activation
-  of the exact parent event. Both new interleavings passed, including
-  a live parent with an unrelated timer still starting. Run the clean
-  integrated tests before submitting any private candidate.
-- Existing permissions are unchanged. Only the private 2.0.5 RC1
-  build 25 signing and notarization are ready to proceed after verification.
-  Keep build 26 for stable acceptance. Wait for specific attendance and
-  approval before replacing the app or touching sleep or lid behavior.
-
-## 2026-12-27 — Earlier checkpoint
-
-Tested revision `5c650bd1aaa7e7344500117c807e938a7669a898` on local `dev` contains
-the app, website and RC settings. The checkpoint commit adds documentation
-and results only. Preserve the unrelated `.gitignore` edit. No push, merge,
-tag, publication, installation, sleep change or attended test.
-
-- On `dev`, the complete review started at `8b6effb`. The current
-  [checklist](docs/validation/2026-12-26-coverage.md) covers 24,907 lines
-  in 157 first-party files and inventories all 277 tracked files at
-  `5c650bd`. The full release-readiness report and self-review are pending.
-- Reviewed every source range, release records, the product specification
-  and blueprint. Checked 55 native Debug states, keyboard and accessibility
-  flows and responsive web controls. Synthetic tasks, config file fixtures,
-  safety and recovery tests exercised the revised paths. See
-  [performance](docs/validation/2026-12-26-performance.md) and
-  [distribution](docs/validation/2026-12-26-distribution.md) for limits.
-- Pin Sparkle 2.11.1, forbid package updates, verify
-  new feed IDs and defer strict client enforcement until a matching feed
-  ships. A mandatory block disarms Agent Tasks while retaining safe separate
-  screen holds. Unsafe active policies release all holds.
-- The generator failed under the C locale in a Unicode checkout. It now
-  checks and regenerates the same target graph and scheme in that fixture.
-  Release preflight still rejects reuse of stable build 24.
-- The three follow-up decisions are approved. Enabled helpers require a
-  fresh verified Off reading for both Repair and Remove (`9679e8a`).
-  Delayed sibling starts require the live, applied parent and an
-  uninterrupted turn (`5af2cae`). Six batches of eight parallel children
-  all started, worked and finished in the private CLI fixture.
-- At `a30c845`, 24 unchanged renewals retain one diagnostic pair instead of 25.
-  The isolated CLI test verified the 24 generations and active lease.
-  All 31 hostless and 76 focused runtime tests passed. The file-backed
-  trial in `bench/renewal` used disposable histories of 0, 80 and 2,000 rows.
-- The site uses the selected mixed sans and italic serif heading.
-  At `aa7e9673b20113afd722c83146d0e0e5e0221187`, confirmed clipboard
-  writes animate to Copied. Eight Chromium layouts covered simulated
-  permission denial, interruption, slow image loads and reduced motion.
-  The earlier 3.3-second CLI settle check failed once under load and then
-  passed in isolation. Two builds briefly had no AX preview windows.
-  Normal launch, accessible transitions and all 48 children passed on retest.
-- Private 2.0.5 RC1 build 25 signing and notarization are authorized.
-  The published build remains 24. Stable build 26 and Homebrew publication
-  depend on acceptance. Do not install, disturb live work, touch power
-  settings or start any physical test without the owner's attended go-ahead.
-  The owner will handle the Homebrew upgrade. Complete the integrated checks
-  and signed package verification, then record the remaining hardware gates.
-  Obtain storyboard and picture approval before the respective media steps.
-- Success is the default in the simulated website preview. The real site
-  waits for the clipboard result. WebKit passed five widths. Offscreen
-  animations were frozen, so only settled WebKit frames were checked.
-  Chromium supplied transition evidence. Native Copy Status at `5c650bd`
-  passed five simulated writes and 23 offscreen frames. Live clipboard and
-  VoiceOver speech remain untested. The visual decision log, preview and
-  evidence are under `../Deliverables/LidPilot-Engineering-Audit-20261226`
-  and the private audit folder's `ui/copy-status` and `ui/motion`.
-- Local evidence is in `/private/tmp/lidpilot-audit-20261226` (A below).
-  The clean `$A/rc25/source` clone matched all 277 tracked files and modes.
-  At `e66cccd`, 180 runtime, 36 Core, 184 with profiling, and two report
-  checks passed. Only three native app files changed before `5c650bd`.
-  The latter passed 31 hostless tests, static checks, stable asset readback,
-  six config cases and `scripts/smoke-cli.py --sustained-hooks` including
-  65 seconds of simulated renewals, terminal handling and cleanup. See
-  `$A/log/rc25-*.{log,exit}`. Only private RC preflight has run.
-- Installed build 24 logged its own 20% battery pauses twice. The second
-  was at 23:40:41 UTC on Dec 26. The override and both holds were off by
-  23:40:46. The apparent AC discrepancy reproduced only in the restricted
-  process. At 23:41:09 the same read-only probe outside it returned battery
-  for both fields. No policy change. Check actual charge before heavy work.
-- Resume with the clean ad hoc arm64 Release build and the 55-state
-  isolated Debug UI smoke on `5c650bd`. Use `$A/rc25/clean-dd`,
-  `$A/work-pkgs`, and `$A/rc25/clean-pkg-cache`. Preserve the two exit
-  records as `rc25-release` and `rc25-smoke-ui`. Review `$A/rc25/stage.py`
-  and `verify_inputs.py` before using the per-stage driver from the clone.
-  It pins the exact revision and uses a private copy of release state.
-  Verify export before notarization and verify packages before recording
-  build 25 in durable private state. No archive or submission exists yet.
-  Keep the live feed, tap and installation intact. Ask for the specific
-  attended test separately. Update verification and rollout docs, finish
-  the audit, then show the Astra Max numbered film storyboard before any
-  Blender work. Picture approval precedes ElevenLabs usage. No new film
-  or billable narration has been produced.
+- [Audit, outcomes and rollout](docs/validation/2026-12-26-audit.md) ·
+  [checklist](docs/validation/2026-12-26-coverage.md) ·
+  [measurements](docs/validation/2026-12-26-performance.md) ·
+  [RC checks](docs/validation/evidence/2026-12-29-rc1-checks.json).
+  All 277 paths matched at the signed revision. On resumption check only
+  the new diff against that revision and retain the review of later files.
+- Session safety and event decisions are in [Architecture](docs/ARCHITECTURE.md).
+  The parent-acquisition regression failed three assertions and passed
+  eight focused tests after `a8878a5`. The integrated app, package and
+  mock suites passed. Six batches of eight parallel children all started,
+  worked and ended. The screen deadline survived. Repeated routine
+  successes retain two rows for 25 pairs. No helper renewals were skipped.
+  A mandatory block disarms automation while an independently safe screen
+  timer can continue. Fresh verified Off is required for Repair and Remove.
+- The owner retained current power-source behavior. The contradictory
+  reading occurred in a restricted process only. Earlier observed 20%
+  safety pauses belong to build 24. Keep original protections and user
+  preferences. Use unrestricted read-only power observations for actual
+  host state, without querying the installed control socket.
+- The private export and disk image passed signing, Apple notarization,
+  staple validation and Gatekeeper. The standalone ZIP signature checks
+  against both app versions. Feed generation awaits Keychain. Retain the
+  pending backup in ignored `release-private/validation/2026-12-29-rc1-stage`.
+  Complete signed feed, notes, manifest and postflight checks before
+  recording the private release. Do not repeat Apple submissions. The
+  old ledger at build 21 is older than the published build 24.
+- Local Sparkle 2.11.1 refuses package installers. Verify new feed IDs.
+  Defer strict client enforcement until an identified signed feed ships
+  and compatibility is demonstrated. Preserve the stable feed and prior
+  signatures. Current screenshots, typography and responsive interactions
+  passed offline review. Simulated clipboard Success is the preview default.
+  The live implementation still requires a successful clipboard response.
+- Owner approved the six-shot, 27-second storyboard and silent Blender
+  production. Get picture approval before ElevenLabs. Integrate the final
+  video, poster, captions and transcript locally and verify playback,
+  layout, motion and stable download consistency. No website publication.
+- The owner's latest instruction is to leave the installed Mac untouched
+  until their work is finished and they say so. Wait for explicit approval
+  before replacement, helper or power changes and each physical procedure.
+  Release requires [hardware acceptance](docs/HARDWARE_VALIDATION.md), the
+  supported upgrade and uninstall path and a new stable build 26.
+  The owner will update via Homebrew after promotion and cleanup.
+- The active checkout moved under `coding mac/side projects/LidPilot/LidPilot`.
+  Evidence is under `../Deliverables/LidPilot-Engineering-Audit-20261229`
+  and temporary `/private/tmp/lidpilot-audit-20261229`. The December 26
+  scratch directory is gone after reboot. Use the retained summaries and
+  current evidence. Keep unpublished artifacts outside Git.
 
 ## 2026-12-24 — 2.0.4 publication and README
 
