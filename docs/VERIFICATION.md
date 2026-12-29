@@ -1,5 +1,40 @@
 # LidPilot verification
 
+## 2.0.6 build 27 · release scope · December 29, 2026
+
+The owner separately approved this release without new device testing.
+For build 27, `hardwareValidation=approved` records this release decision.
+It does not indicate a new physical pass. The last attended lid test
+was on 2.0.4 RC1. The earlier [2.0.5 results](#published-205-build-26--december-29-2026)
+remain historical. No changes were made to the working installation.
+
+- The original default selected Homebrew in the cask fixture. Commit
+  `1351025` removed receipt probing. Sparkle is now the fallback, while
+  explicit Homebrew and Manual choices and saved check preferences persist.
+- Before `87957b8`, simulated loss of helper contact and an unexpected lease
+  both allowed update admission. Both cases now refuse admission and leave
+  externally owned state alone. A fresh helper reply and open lid are
+  required before removal. Tests exercise blocked concurrent starts.
+- `be460ee` adds **Copy Command & Quit**. The app copies a fixed command at
+  the final quit decision. It does not execute Homebrew. Tests cover
+  clipboard failure, cancelled quit, closed lid, existing and absent
+  helpers, changed registration, approval, build mismatch, same-version
+  relaunch and a newer version. A simulated late background completion
+  exposed a separate race. The fix keeps committed installs protected.
+- Local tests passed with 184 runtime, 36 core and 39 hostless app tests
+  (31 updater and related tests). The app suite used private defaults,
+  in-memory power and service fixtures and a simulated copy action.
+  Offscreen native renders covered Sparkle, Manual and Homebrew while
+  ready, active, armed and after copy failure in light and dark. The
+  709 × 600 point window fit all six states. The command wraps after
+  the first command in the preview and copies on one line.
+- Limitations include the actual system clipboard and quit sequence,
+  macOS login and helper approval, live XPC replacement, installed Sparkle
+  discovery and installation, thermal behavior, brightness, battery,
+  physical lid transitions, crash and reboot recovery. See
+  [G5](HARDWARE_VALIDATION.md) for attended follow-up. No simulator
+  results substitute for a physical Mac.
+
 ## Published 2.0.5 build 26 · December 29, 2026
 
 [GitHub Release v2.0.5](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.5)

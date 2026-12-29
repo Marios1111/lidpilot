@@ -29,10 +29,12 @@ by preflight:
 | `LIDPILOT_RC_TESTING_APPROVED=1` | Required explicit consent to prepare an RC for testing. |
 | `LIDPILOT_HARDWARE_APPROVED=1` | Required for stable releases after the physical hardware checklist passes. |
 
-For **2.0.5 build 26 only**, the owner accepted the earlier Mac evidence
-for this approval. [Verification](VERIFICATION.md) records the release
-decision and the checks that were not repeated. The approval is limited
-to that build. Keep all later release decisions independent.
+For **2.0.5 build 26** the owner accepted earlier Mac evidence. For
+**2.0.6 build 27** the owner separately approved release without new
+device testing. For those builds the manifest records the release
+approval. It does not certify fresh hardware tests. [Verification](VERIFICATION.md)
+records the scope and unobserved checks. Neither exception applies to a
+later build.
 
 Keep notary credentials, Developer ID certificates, Sparkle private keys and
 recovery copies in protected local stores. Pull request jobs must never receive
