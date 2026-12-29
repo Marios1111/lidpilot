@@ -37,6 +37,13 @@ a stable app release.
 
 Preview on this Mac with `python3 -m http.server 8766 --bind 127.0.0.1 --directory website`.
 
+For the overlapping sessions example, check a 320 CSS px viewport with the
+browser's default font at 24 px in light and dark. All five timestamps must
+remain readable and clear of the paragraph below them. The 9:15 and 9:45
+labels sit on the second row. At the usual 16 px setting they share one row
+with the other three timestamps. Change modes by keyboard and verify the
+selected image and description stay together.
+
 ## Homebrew
 
 The `#homebrew-install` section offers the

@@ -326,6 +326,7 @@ details li + li { margin-top: 8px }
 .setup summary { padding-block: 16px }
 .setup[open] { padding-bottom: 20px }
 .setup ol, .setup p { font-size: .94rem }
+.example { container-type: inline-size }
 .example figcaption { font-size: 1.17rem; font-weight: 570; letter-spacing: -.025em }
 .example p { max-width: 450px; font-size: .92rem }
 .timeline {
@@ -358,6 +359,12 @@ details li + li { margin-top: 8px }
 .times span { width: max-content; transform: translateX(-50%) }
 .times span:first-child { transform: none }
 .times span:last-child { transform: translateX(-100%) }
+/* Keep the quarter-hour labels aligned with their ticks at large text sizes. */
+@container (width < 14em) {
+  .timeline { margin-bottom: 16px }
+  .times { position: static; margin-top: 8px }
+  .times span:nth-child(even) { margin-top: 1.6em }
+}
 
 /* Installation, recovery and support */
 .install-heading { margin-bottom: 48px }
