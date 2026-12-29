@@ -57,6 +57,14 @@ tap at `04e46f9` were rechecked on December 29.
   note. The page and transcript repeat it, and both players describe it.
   Local Pages validation verified all five public 2.0.4 artifacts.
   The release links and signed feeds still refer to published builds.
+- [Checks after signing](docs/validation/2026-12-29-film-and-web.md)
+  cover the integrated site at `f9cfa52` and the Homebrew test at
+  `bf2991f`. All 309 tracked paths are accounted for, including 179
+  first-party files and 27,207 lines. Apple Ruby and portable Ruby passed
+  in C and UTF-8 locales. Signed CLI help and native Sparkle comparator
+  checks used isolated copies. No app, updater or helper was launched
+  by those checks. Check both DMG links, release notes, README and version
+  separately from the five signed assets before publishing.
 - The owner's latest instruction is to leave the installed Mac untouched
   until their work is finished and they say so. Wait for explicit approval
   before replacement, helper or power changes and each physical procedure.

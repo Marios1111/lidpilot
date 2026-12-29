@@ -30,6 +30,15 @@ deferred work on the installed Mac. [G1–G6](HARDWARE_VALIDATION.md),
 signed resource and accessibility checks, actual upgrades, hosted CI and
 stable build 26 remain open. See [the handoff](../AGENT_NOTES.md).
 
+### Changes after signing
+
+The [film, site and follow-up checks](validation/2026-12-29-film-and-web.md)
+extend the [source inventory](validation/2026-12-29-film-and-web.md#coverage-after-signing)
+through `bf2991f`. The expanded review covers 179 first-party files and
+27,207 lines across 309 tracked paths. Signed product inputs are unchanged.
+The new film, site and Homebrew test correction remain local. The record
+separates the signed CLI timing sample from the pending app measurement.
+
 ## Published 2.0.4 build 24 · checked December 26, 2026
 
 [GitHub v2.0.4](https://github.com/Marios1111/lidpilot/releases/tag/v2.0.4)
