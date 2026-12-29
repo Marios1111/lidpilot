@@ -8,8 +8,10 @@ transcript work without JavaScript. No third-party fonts, analytics, cookies,
 WebGL or frontend runtime dependencies are required.
 
 Both download links, release notes, checksums and Homebrew command refer to
-the public stable release. Keep them in sync with the signed feed and verified
-tap. Record evidence for local candidates in [verification](../docs/VERIFICATION.md).
+the public stable release. The Pages validator checks the `hero` and `install`
+download URLs and the `notes` tag URL using their `data-release-link` markers.
+Keep the visible version, README and tap in sync at publication. Record
+evidence for local candidates in [verification](../docs/VERIFICATION.md).
 
 Native product images are exported from the actual SwiftUI/AppKit views through
 the Debug-only isolated capture harness. Supported session states are staged

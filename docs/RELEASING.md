@@ -161,7 +161,11 @@ manifest has been reviewed:
    network/TLS error stops the RC deployment. To publish stable, review the
    complete `website/` tree with the exact stable files and manifest, select
    `main`, and choose `publish-stable`. Before Pages configuration or upload,
-   the workflow fetches the versioned public GitHub Release manifest, DMG,
+   the workflow checks both Mac download links and the release notes link
+   against the stable manifest and configured repository. The Python 3
+   standard library parses the marked anchors in `website/index.html`.
+   Keep one `data-release-link` each for `hero`, `install` and `notes`.
+   The workflow then fetches the versioned public GitHub Release manifest, DMG,
    update ZIP, appcast and notes, checks the manifest bytes and every artifact
    SHA-256, then verifies the downloaded ZIP against the signed appcast. It
    uses anonymous HTTPS on port 443; downloads must start at `github.com` and

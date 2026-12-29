@@ -394,6 +394,27 @@ rescue StandardError => e
   fail_validation("public release asset could not be fetched safely (#{e.class})")
 end
 
+# The offline build-number floor needs only the signed feed and manifest.
+# Check the actual links for page publication and the repository self-test.
+def validate_stable_page(site_root, defaults)
+  stable_info = validate_stable_site(site_root, defaults)
+  manifest = stable_info.fetch(:manifest)
+  label = manifest.fetch(:values).fetch("releaseLabel")
+  repository = defaults.fetch("repository")
+  dmg_url = public_release_asset_url(repository, label, manifest.fetch(:files).fetch("dmg").fetch("path"))
+  notes_url = "https://github.com/#{repository}/releases/tag/v#{label}"
+  begin
+    _out, error, status = Open3.capture3(
+      "python3", "-IB", File.join(__dir__, "check-release-links.py"),
+      site_root.join("index.html").to_s, dmg_url.to_s, notes_url
+    )
+  rescue Errno::ENOENT
+    fail_validation("python3 is required to validate stable page links")
+  end
+  fail_validation("stable page link check failed: #{error.strip}") unless status.success?
+  stable_info
+end
+
 def verify_public_release_assets(site_root, defaults, stable_info, downloader: method(:download_public_release_asset))
   manifest_info = stable_info.fetch(:manifest)
   manifest = manifest_info.fetch(:values)
@@ -556,8 +577,8 @@ def validate_pages_site(site_root, defaults, publication: :rc, verify_public_ass
     fail_validation("stable website files may not be published by the RC workflow") if File.exist?(updates_path) || File.symlink?(updates_path)
     result = [result, require_stable_feed_absent].join("; ") if require_stable_absent
   else
-    stable_info = validate_stable_site(site_root, defaults)
-    result = [result, "validated stable feed and manifest"].join("; ")
+    stable_info = validate_stable_page(site_root, defaults)
+    result = [result, "validated stable feed, manifest and page links"].join("; ")
     result = [result, verify_public_release_assets(site_root, defaults, stable_info, downloader: downloader)].join("; ") if verify_public_assets
   end
   result
@@ -601,7 +622,7 @@ end
 def self_test(defaults)
   self_test_openssl_selection
   site = ROOT.join("website")
-  validate_stable_site(site, defaults) if site.join("updates").exist?
+  validate_stable_page(site, defaults) if site.join("updates").exist?
   fail_validation("self-test did not accept branded RC URL") unless validate_rc_feed_url(DEFAULT_BRANDED_RC_FEED) == :branded
   fail_validation("self-test did not accept the explicit legacy RC URL") unless validate_rc_feed_url(LEGACY_RC_FEED) == :legacy
   expect_failure("legacy stable GitHub Pages URL") { validate_rc_feed_url("https://marios1111.github.io/lidpilot/appcast.xml") }
@@ -812,14 +833,39 @@ def self_test(defaults)
     File.binwrite(File.join(fixture_root, "rc", "appcast.xml"), fixture_rc_base_feed + "<!-- sparkle-signatures: edSignature: #{fixture_rc_feed_signature} length: #{fixture_rc_base_feed.bytesize} -->\n")
     File.binwrite(File.join(fixture_root, "rc", fixture_rc_notes_name), fixture_rc_notes)
 
-    result = validate_pages_site(
-      fixture_root,
-      fixture_defaults,
-      publication: :stable,
-      verify_public_assets: true,
-      downloader: fixture_downloader
-    )
+    fixture_index = File.join(fixture_root, "index.html")
+    releases = "https://github.com/#{defaults.fetch("repository")}/releases"
+    dmg_url = "#{releases}/download/v#{fixture_label}/LidPilot-#{fixture_label}.dmg"
+    notes_page = "#{releases}/tag/v#{fixture_label}"
+    page = <<~HTML
+      <a data-release-link="hero" href="#{dmg_url}">Download</a>
+      <a href='#{dmg_url}'
+         data-release-link="install">Install on Mac</a>
+      <a href="#{notes_page}" data-release-link="notes"><span>Release notes</span></a>
+    HTML
+    check_page = lambda do |html|
+      File.binwrite(fixture_index, html)
+      validate_pages_site(fixture_root, fixture_defaults, publication: :stable, verify_public_assets: true, downloader: fixture_downloader)
+    end
+    result = check_page.call(page)
     fail_validation("self-test did not verify disposable public stable bytes") unless result.include?("verified public stable release bytes and signatures")
+    stale_dmg = "#{releases}/download/v0.9.9/LidPilot-0.9.9.dmg"
+    expect_failure("stale hero download", expected: "stable hero link") do
+      check_page.call(page.sub(%(href="#{dmg_url}"), %(href="#{stale_dmg}")))
+    end
+    expect_failure("stale install download", expected: "stable install link") do
+      check_page.call(page.sub("href='#{dmg_url}'", "href='#{stale_dmg}'"))
+    end
+    expect_failure("stale release notes", expected: "stable notes link") do
+      check_page.call(page.sub(notes_page, "#{releases}/tag/v0.9.9"))
+    end
+    expect_failure("missing download hidden in a comment", expected: "stable hero link") do
+      check_page.call(page.sub(page.lines.first, "<!-- #{page.lines.first} -->"))
+    end
+    expect_failure("duplicate release link", expected: "duplicate stable hero link") do
+      check_page.call(page + page.lines.first)
+    end
+    File.binwrite(fixture_index, page)
     expect_failure("RC publication mode rejects stable website files") do
       validate_pages_site(fixture_root, fixture_defaults, publication: :rc)
     end
