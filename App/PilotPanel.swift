@@ -272,10 +272,10 @@ struct PilotPanel: View {
                     case .battery: "Battery"
                     case .unknown: "Power unknown"
                     }
-                    let percentage = sample.batteryPercent.map { "  \($0)%" } ?? ""
-                    Label(source + percentage, systemImage: sample.power == .external ? "bolt.fill" : "battery.50percent")
+                    let percentage = sample.batteryPercent.map { " \($0)%" } ?? ""
+                    Text(source + percentage)
                         .foregroundStyle(.supportingText)
-                        .accessibilityLabel("Last power reading, \(source) \(percentage)")
+                        .accessibilityLabel("Last power reading, \(source)\(percentage)")
                 }
             }.font(.caption).controlSize(.small)
         }
