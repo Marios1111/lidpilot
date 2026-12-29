@@ -32,6 +32,12 @@ The first check stopped because the receipt records the destination under `expli
 
 The [published tap](https://github.com/Marios1111/homebrew-tap/commit/04e46f97e636b32f330517173378561c77c51382) matched the original generated cask, SHA-256 `19f15c6306d3a21feae44ce8b72ae7935e995a933c925778e0442ebbffb658c6`. Homebrew classified its literal URL as unversioned and failed the audit. The revised generator interpolates the version twice and retains the verified digest. The new 2.0.4 cask passed Ruby syntax, Homebrew audit, style and dry-run install in isolation. The published tap still needs this change when publication is authorized. See [cleanup and tap guidance](../HOMEBREW.md).
 
+### December 29 follow-up
+
+The local cask test failed under `LC_ALL=C` on both Apple Ruby 2.6.10 and the already installed portable Ruby 4.0.10. The cask includes a Unicode menu path. The test read stdout as US-ASCII and passed the generated source to Ruby on stdin, which also used the locale. The revised test validates UTF-8, compares file and stdout bytes and parses the actual file. Both interpreters passed with `C` and `en_US.UTF-8`. The current release fixture generated identical cask bytes in both locales. The published tap and installed app were untouched.
+
+The portable interpreter also passed the release metadata and Pages self-tests and project check on the RC1 source with REXML 3.4.4 and xcodeproj 1.27.0. A disposable load path supplied existing base64 and xcodeproj files, which the bare portable distribution lacked. This test did not change the release runtime or establish a standalone installation.
+
 ## Updater migration
 
 The reviewed local dependency is [Sparkle 2.11.1](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.1), revision `7653e0fd5fedeac1951de8059ca891396f8b808c`, binary archive SHA-256 `a2117a9371eae8058cee212525e16c0613b553ab068e66e70642e3b0a3ef9628`. The reviewed license matched the previous pin. The upstream advisories concern [delta processing](https://github.com/sparkle-project/Sparkle/security/advisories/GHSA-gp69-q8j4-86h7), [sandboxed launcher configurations](https://github.com/sparkle-project/Sparkle/security/advisories/GHSA-rw5q-p75w-q253) and [installer packages](https://github.com/sparkle-project/Sparkle/security/advisories/GHSA-gcjm-h3jh-p2vc). The observed LidPilot feed distributes a signed full ZIP. No conclusion about an active incident follows from the older dependency version.

@@ -21,7 +21,8 @@ plutil -lint Config/App-Info.plist Config/Helper-Info.plist \
 ruby scripts/validate_release_metadata.rb --self-test
 ruby scripts/test_release_preflight.rb
 ruby scripts/validate_pages_site.rb --self-test
-ruby scripts/test_homebrew_cask.rb
+# Exercise UTF-8 cask output even on a runner with an ASCII locale.
+LC_ALL=C ruby scripts/test_homebrew_cask.rb
 CLANG_MODULE_CACHE_PATH=/private/tmp/lidpilot-verify-module-cache xcrun swift scripts/verify_update_signature.swift --self-test
 
 fail_on_match() {

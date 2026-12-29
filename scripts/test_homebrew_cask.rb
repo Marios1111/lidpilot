@@ -51,7 +51,9 @@ Dir.mktmpdir("lidpilot-homebrew-test-") do |directory|
 
   stdout, stderr, status = generator_result(manifest_path: manifest_path, dmg_path: dmg_path, download_url: download_url)
   assert(status.success?, "valid stable manifest should generate a cask: #{stderr}")
-  output = stdout
+  # The cask includes UTF-8 menu labels even when the runner uses the C locale.
+  output = stdout.force_encoding(Encoding::UTF_8)
+  assert(output.valid_encoding?, "generated cask must be valid UTF-8")
   assert(output.include?("cask \"lidpilot\" do"), "generated cask token")
   assert(output.include?("version \"#{version}\""), "generated stable version")
   assert(output.include?("sha256 \"#{digest}\""), "generated verified DMG checksum")
@@ -70,9 +72,6 @@ Dir.mktmpdir("lidpilot-homebrew-test-") do |directory|
   assert(output.include?("app \"LidPilot.app\""), "app bundle artifact")
   assert(!output.match?(/uninstall_preflight|launchctl|sudo|\bscript:/), "no private hooks or privileged cleanup bypass")
 
-  syntax_output, syntax_error, syntax_status = Open3.capture3(RbConfig.ruby, "-c", stdin_data: output)
-  assert(syntax_status.success? && syntax_output.include?("Syntax OK"), "generated cask must parse as Ruby: #{syntax_error}")
-
   File.write(manifest_path, JSON.pretty_generate(manifest.merge("repository" => "Marios1111/lidpilot")))
   _stdout, stderr, status = generator_result(manifest_path: manifest_path, dmg_path: dmg_path, download_url: download_url)
   assert(status.success?, "manifest repository matching its download URL should be accepted: #{stderr}")
@@ -81,7 +80,10 @@ Dir.mktmpdir("lidpilot-homebrew-test-") do |directory|
   cask_path = File.join(directory, "lidpilot.rb")
   _stdout, stderr, status = generator_result(manifest_path: manifest_path, dmg_path: dmg_path, download_url: download_url, output_path: cask_path)
   assert(status.success?, "valid cask should write a new output file: #{stderr}")
-  assert(File.read(cask_path) == output, "file output must match standard output")
+  assert(File.binread(cask_path) == output.b, "file output must match standard output")
+  # Parse the actual cask file. Ruby assigns the locale encoding to source read from stdin.
+  syntax_output, syntax_error, syntax_status = Open3.capture3(RbConfig.ruby, "-c", cask_path)
+  assert(syntax_status.success? && syntax_output.include?("Syntax OK"), "generated cask must parse as Ruby: #{syntax_error}")
   _stdout, _stderr, status = generator_result(manifest_path: manifest_path, dmg_path: dmg_path, download_url: download_url, output_path: cask_path)
   assert(!status.success?, "generator must refuse to overwrite an existing cask")
 
