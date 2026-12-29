@@ -6,8 +6,11 @@
 `7c3e4a8dcf5236adfdcd5fdbc3cf0c2d5b6623b2` were signed and accepted
 by Apple. Both tickets, both distributed app payloads and Gatekeeper
 passed. The standalone ZIP signature verified against the public keys
-embedded in builds 24 and 25. Sparkle feed signing awaits macOS Keychain.
-The signed feed, notes and final private manifest are still pending.
+embedded in builds 24 and 25. Sparkle signed the feed and notes. All
+five private artifacts matched the recorded hashes. The signed channel
+identifier, isolated RC site and rejection by the stable cask generator
+passed. The previous local ledger is preserved. The current record
+rejects reuse of build 25. Build 26 clears the numeric check only.
 
 The [engineering audit](validation/2026-12-26-audit.md) includes the
 [coverage checklist](validation/2026-12-26-coverage.md),

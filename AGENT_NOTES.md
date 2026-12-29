@@ -31,32 +31,35 @@ tap at `04e46f9` were rechecked on December 29.
   host state, without querying the installed control socket.
 - The private export and disk image passed signing, Apple notarization,
   staple validation and Gatekeeper. The standalone ZIP signature checks
-  against both app versions. Feed generation awaits Keychain. Retain the
-  pending backup in ignored `release-private/validation/2026-12-29-rc1-stage`.
-  Complete signed feed, notes, manifest and postflight checks before
-  recording the private release. Do not repeat Apple submissions. The
-  old ledger at build 21 is older than the published build 24.
+  against both app versions. All five artifacts, feed and notes signatures,
+  isolated RC Pages and cask refusal passed. Final private set and evidence
+  are in ignored `release-private/2.0.5-rc.1-25/`. Check `SHA256SUMS`.
+  The local ledger now rejects build 25. Its build-21 predecessor is
+  preserved under `evidence/`. Do not repeat signing or Apple submissions.
 - Local Sparkle 2.11.1 refuses package installers. Verify new feed IDs.
   Defer strict client enforcement until an identified signed feed ships
   and compatibility is demonstrated. Preserve the stable feed and prior
   signatures. Current screenshots, typography and responsive interactions
   passed offline review. Simulated clipboard Success is the preview default.
   The live implementation still requires a successful clipboard response.
-- Owner approved the six-shot, 27-second storyboard and silent Blender
-  production. Get picture approval before ElevenLabs. Integrate the final
-  video, poster, captions and transcript locally and verify playback,
-  layout, motion and stable download consistency. No website publication.
+- The six-shot, 27-second picture and one Will voice take were approved.
+  The 4K master rebuilt byte for byte from the retained Blender renders.
+  One ElevenLabs recording is saved under `narration/` in Deliverables.
+  Finish the sound, captions and web checks without generating a new take.
 - The owner's latest instruction is to leave the installed Mac untouched
   until their work is finished and they say so. Wait for explicit approval
   before replacement, helper or power changes and each physical procedure.
   Release requires [hardware acceptance](docs/HARDWARE_VALIDATION.md), the
   supported upgrade and uninstall path and a new stable build 26.
-  The owner will update via Homebrew after promotion and cleanup.
+  The owner requested release after qualification and will upgrade their
+  own installation via Homebrew. Keep private RC and stable work separate.
 - The active checkout moved under `coding mac/side projects/LidPilot/LidPilot`.
   Evidence is under `../Deliverables/LidPilot-Engineering-Audit-20261229`
   and temporary `/private/tmp/lidpilot-audit-20261229`. The December 26
   scratch directory is gone after reboot. Use the retained summaries and
-  current evidence. Keep unpublished artifacts outside Git.
+  current evidence. The five owner-approved obsolete build caches from
+  December 29 were removed after verification. Retain the current builds,
+  unpublished packages, source captures, private footage and evidence.
 
 ## 2026-12-24 — 2.0.4 publication and README
 

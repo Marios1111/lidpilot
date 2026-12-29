@@ -145,6 +145,18 @@
     "LidPilot-2.0.5-rc.1.zip": {
       "bytes": 4503220,
       "sha256": "d462b6fc9be52c14f888ae9c4748389e4632bfc12ed98708e7beba148c818294"
+    },
+    "appcast.xml": {
+      "bytes": 1661,
+      "sha256": "976dfe69ef0e95c44a9125b2a36cd98cb2bcfadbf2a3f9319f3b4cc09052e4df"
+    },
+    "LidPilot-2.0.5-rc.1.md": {
+      "bytes": 1267,
+      "sha256": "7f0468a0352eabedadb43085d3ed15ee45792229bf583f65b107ceace6b6e41f"
+    },
+    "manifest.json": {
+      "bytes": 983,
+      "sha256": "334c911e8ceb6344c5c6dca28ffb5c8a2a220c8256b0f1ef412e4eee68c48ba7"
     }
   },
   "fileRehearsal": {
@@ -173,7 +185,20 @@
     "Independent component benchmarks are from the preceding source revisions recorded in 2026-12-26-measurements.json"
   ],
   "sparkle": {
-    "packageCheck": "pending",
+    "packageCheck": "PASS",
+    "signatures": [
+      "full ZIP",
+      "feed",
+      "notes"
+    ],
+    "manifestSHA256": "334c911e8ceb6344c5c6dca28ffb5c8a2a220c8256b0f1ef412e4eee68c48ba7",
+    "bundleIdentifier": "com.lidpilot.app",
+    "packageInstallersAllowed": false,
+    "strictClientFeedID": false,
+    "isolatedRCPages": true,
+    "caskRejectedRC": true,
+    "localBuildRecord": 25,
+    "previousRecordPreserved": true,
     "publication": false,
     "standaloneZipVerifiedWithBuilds": [
       24,
