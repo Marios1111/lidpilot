@@ -90,8 +90,12 @@ struct PilotPanel: View {
             }.buttonStyle(.borderless).accessibilityLabel("Open Settings").help("Settings")
             Menu {
                 Button("Copy Status") { model.copyStatus() }
-                Button("Check for Updates…") { model.updater?.check() }
-                    .disabled(model.updater?.canCheck != true)
+                if model.updateOwnership.method == .sparkle {
+                    Button("Check for Updates…") { model.updater?.check() }
+                        .disabled(model.updater?.canCheck != true)
+                } else {
+                    Button("Update Settings…") { onSettings?(.updates) }
+                }
                 Button("Welcome & Help") { model.openWelcome?() }
                 Divider()
                 Button("Quit LidPilot") { NSApp.terminate(nil) }.keyboardShortcut("q")

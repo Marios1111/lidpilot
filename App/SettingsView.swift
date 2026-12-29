@@ -435,16 +435,48 @@ struct SettingsView: View {
                             Text("Turn off your sessions before checking for updates.")
                         }
                     }
-                    Text("Automatic checks run about once a day when enabled. Keep the lid open to install. LidPilot checks helper cleanup before installing.")
+                    Text("Automatic checks run about once a day. Keep the lid open to install. LidPilot manages the helper and keeps your Launch at login setting.")
                         .font(.caption).foregroundStyle(.supportingText)
                 }
+            } else if model.updateOwnership.method == .homebrew {
+                homebrewUpdates
             } else {
-                externalUpdates
+                manualUpdates
             }
         }
     }
 
-    private var externalUpdates: some View {
+    private var homebrewUpdates: some View {
+        Section("Update with Homebrew") {
+            if let updater = model.updater {
+                Text("Keep the lid open. After LidPilot quits, paste the command into Terminal and press Return.")
+                Text(UpdateCoordinator.homebrewCommand.replacingOccurrences(of: " && ", with: " &&\n"))
+                    .font(.system(.subheadline, design: .monospaced))
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Copy Command & Quit") {
+                    Task { await updater.prepareHomebrewUpgrade { NSApp.terminate(nil) } }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(updater.homebrewBlocker != nil)
+                .accessibilityHint("Checks cleanup and copies the upgrade command before quitting. You run it in Terminal.")
+                if let blocker = updater.homebrewBlocker {
+                    Text(blocker)
+                    if model.controller.integrationsArmed {
+                        Button("Open Agent Tasks") { section = .agents }
+                    } else if !updater.isBusy && !model.controller.hasSession && updater.configured {
+                        Button("Open Helper & Recovery") { section = .helper }
+                    }
+                } else {
+                    Text(updater.status).font(.subheadline).foregroundStyle(.supportingText)
+                }
+                Text("Reopen LidPilot after the upgrade. It starts Off and restores the helper if it was enabled. macOS may ask for approval. Launch at login and hooks stay as you set them.")
+                    .font(.caption).foregroundStyle(.supportingText)
+                Link("Homebrew upgrade and removal guide ↗", destination: URL(string: "https://github.com/Marios1111/lidpilot/blob/main/docs/HOMEBREW.md")!)
+            }
+        }
+    }
+
+    private var manualUpdates: some View {
         Section("Before replacing LidPilot") {
             if let updater = model.updater {
                 Text(updater.status).font(.subheadline).foregroundStyle(.supportingText)
@@ -452,15 +484,7 @@ struct SettingsView: View {
             Text("Keep the lid open. Turn off Agent Tasks and all sessions. Wait for Off and resolve any recovery warning before continuing.")
             Text("Disable Launch at login in General. In Helper & Recovery, remove the helper if installed and wait for confirmation. Then quit LidPilot normally.")
             Button("Open Helper & Recovery") { section = .helper }
-            if model.updateOwnership.method == .homebrew {
-                Text("After cleanup, run these commands in Terminal.")
-                    .font(.caption).foregroundStyle(.supportingText)
-                Text("brew update\nbrew upgrade --cask --greedy Marios1111/tap/lidpilot")
-                    .font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
-                Link("Homebrew upgrade and removal guide ↗", destination: URL(string: "https://github.com/Marios1111/lidpilot/blob/main/docs/HOMEBREW.md")!)
-            } else {
-                Link("Download a signed release ↗", destination: URL(string: "https://lidpilot.app/#download")!)
-            }
+            Link("Download a signed release ↗", destination: URL(string: "https://lidpilot.app/#download")!)
             Text("Keep your hooks and command-line link for upgrades. After replacing the app, enable the helper and Launch at login again if needed.")
                 .font(.caption).foregroundStyle(.supportingText)
         }

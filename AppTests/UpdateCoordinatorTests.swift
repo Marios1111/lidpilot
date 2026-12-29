@@ -6,6 +6,158 @@ import LidPilotCore
 import LidPilotRuntime
 
 @MainActor final class UpdateCoordinatorTests: XCTestCase {
+    func testHomebrewCopiesOnceAndReopensOffWithOnlyTheOriginalHelper() async throws {
+        for wasEnabled in [false, true] {
+            for nextBuild in ["100", "101"] {
+                let first = try makeFixture(build: "100", restoreHelper: true,
+                                            helperStatus: wasEnabled ? .enabled : .notRegistered,
+                                            updateMethod: .homebrew)
+                defer { first.cleanupDefaults() }
+                let coordinator = first.coordinator
+                let controller = first.model.controller
+                var copies: [String] = []
+                XCTAssertNil(coordinator.homebrewBlocker)
+                await coordinator.prepareHomebrewUpgrade {
+                    XCTAssertTrue(controller.updateBarrier && !controller.canStart)
+                    XCTAssertFalse(first.helper.enabled)
+                    do {
+                        try coordinator.authorizeUpdateCheckForTesting(.updates)
+                        XCTFail("Sparkle cannot take over a Homebrew upgrade")
+                    } catch {}
+                    coordinator.finishUpdateCycleForTesting(error: nil)
+                    XCTAssertTrue(coordinator.confirmHomebrewQuit { copies.append($0); return true })
+                    XCTAssertFalse(coordinator.confirmHomebrewQuit { copies.append($0); return true })
+                }
+                await coordinator.waitForUpdateCycleCleanupForTesting()
+                XCTAssertEqual(copies, ["brew update && brew upgrade --cask --greedy Marios1111/tap/lidpilot"])
+                XCTAssertEqual(first.helper.unregisterCount, wasEnabled ? 1 : 0)
+                XCTAssertEqual(first.helper.registerCount, 0)
+                XCTAssertEqual(first.model.transport.operations, wasEnabled ? [.inspect] : [])
+                XCTAssertEqual(first.updater.checkCount, 0)
+                XCTAssertTrue(controller.updateBarrier)
+                XCTAssertEqual(first.defaults.string(forKey: "updatePendingBuild"), "100")
+                XCTAssertEqual(first.defaults.bool(forKey: "updateRestoreHelper"), wasEnabled)
+
+                let next = makeModel(updateMethod: .homebrew)
+                next.transport.build = nextBuild
+                let relaunched = UpdateCoordinator(testing: next, defaults: first.defaults, build: nextBuild,
+                                                   updater: first.updater, lidIsOpen: { true })
+                XCTAssertFalse(next.controller.canStart)
+                await relaunched.reconcilePreviousUpdateForTesting()
+                XCTAssertEqual(next.controller.phase, .off)
+                XCTAssertTrue(next.controller.canStart)
+                XCTAssertFalse(next.controller.integrationsArmed)
+                XCTAssertEqual(next.helper.registerCount, wasEnabled ? 1 : 0)
+                XCTAssertEqual(next.helper.enabled, wasEnabled)
+                XCTAssertEqual(next.transport.operations, wasEnabled ? [.inspect] : [])
+                XCTAssertNil(first.defaults.object(forKey: "updatePendingBuild"))
+                XCTAssertNil(first.defaults.object(forKey: "updateRestoreHelper"))
+                XCTAssertFalse(relaunched.automaticChecks)
+            }
+        }
+    }
+
+    func testHomebrewNeverInterruptsSessionsArmedWorkOrUnresolvedRegistration() async throws {
+        for mode in [UpdateMethod.sparkle, .manual, .homebrew] {
+            let fixture = try makeFixture(build: "100", helperStatus: .enabled, updateMethod: mode)
+            defer { fixture.cleanupDefaults() }
+            let controller = fixture.model.controller
+            let unexpectedQuit = { XCTFail("An update cannot interrupt work or use another method") }
+            if mode != .homebrew { await fixture.coordinator.prepareHomebrewUpgrade(requestQuit: unexpectedQuit) }
+            try controller.armWorkloads()
+            await fixture.coordinator.prepareHomebrewUpgrade(requestQuit: unexpectedQuit)
+            XCTAssertTrue(controller.integrationsArmed)
+            await controller.disarmWorkloads()
+            await controller.start(mode: .display, duration: .seconds(300), policy: SafetyPolicy())
+            await fixture.coordinator.prepareHomebrewUpgrade(requestQuit: unexpectedQuit)
+            XCTAssertEqual(controller.phase, .active)
+            XCTAssertEqual(controller.assertions.display, .on)
+            XCTAssertEqual(fixture.helper.unregisterCount, 0)
+            XCTAssertEqual(fixture.model.transport.operations, [])
+            XCTAssertNil(fixture.defaults.object(forKey: "updatePendingBuild"))
+            await controller.stop()
+        }
+        for status in [SMAppService.Status.requiresApproval, .notFound] {
+            let fixture = try makeFixture(build: "100", helperStatus: status, updateMethod: .homebrew)
+            defer { fixture.cleanupDefaults() }
+            await fixture.coordinator.prepareHomebrewUpgrade { XCTFail("Resolve registration first") }
+            XCTAssertEqual(fixture.helper.unregisterCount, 0)
+            XCTAssertEqual(fixture.helper.registerCount, 0)
+            XCTAssertFalse(fixture.model.controller.updateBarrier)
+        }
+    }
+
+    func testHomebrewRollsBackCancelledQuitClosedLidAndClipboardFailure() async throws {
+        enum Outcome: CaseIterable { case cancel, closed, clipboard }
+        for outcome in Outcome.allCases {
+            let lid = TestUpdateLid()
+            let f = try makeFixture(build: "100", helperStatus: .enabled, updateMethod: .homebrew,
+                                    lidIsOpen: { lid.isOpen })
+            defer { f.cleanupDefaults() }
+            var copies = 0
+            await f.coordinator.prepareHomebrewUpgrade {
+                XCTAssertTrue(f.coordinator.homebrewQuitRequested)
+                if outcome == .cancel { return }
+                if outcome == .closed { lid.isOpen = false }
+                XCTAssertFalse(f.coordinator.confirmHomebrewQuit { _ in copies += 1; return false })
+            }
+            XCTAssertEqual(copies, outcome == .clipboard ? 1 : 0)
+            XCTAssertTrue(f.helper.enabled)
+            XCTAssertEqual(f.helper.registerCount, 1)
+            XCTAssertEqual(f.model.transport.operations, [.inspect, .inspect])
+            XCTAssertFalse(f.coordinator.isBusy)
+            XCTAssertTrue(f.model.controller.canStart)
+            XCTAssertEqual(f.model.controller.phase, .off)
+            XCTAssertNil(f.defaults.object(forKey: "updatePendingBuild"))
+            XCTAssertNil(f.defaults.object(forKey: "updateRestoreHelper"))
+        }
+    }
+
+    func testBothUpdatePathsRefuseStaleStatusAndRegistrationChanges() async throws {
+        for method in [UpdateMethod.sparkle, .homebrew] {
+            for registrationChange in [false, true] {
+                let f = try makeFixture(build: "100", helperStatus: .enabled, updateMethod: method)
+                defer { f.cleanupDefaults() }
+                f.model.refreshHelper()
+                await f.model.controller.refreshWhileOff()
+                XCTAssertEqual(f.model.controller.helperState?.flag, .off)
+                if registrationChange {
+                    f.model.transport.onInspect = { [weak helper = f.helper] in helper?.status = .notRegistered }
+                } else { f.model.transport.failInspect = true }
+                if method == .sparkle {
+                    f.coordinator.check()
+                    let settled = await waitUntil { !f.coordinator.isBusy }
+                    XCTAssertTrue(settled)
+                } else {
+                    await f.coordinator.prepareHomebrewUpgrade { XCTFail("Preparation should have failed") }
+                }
+                XCTAssertFalse(f.model.controller.updateBarrier)
+                XCTAssertEqual(f.updater.checkCount, 0)
+                XCTAssertEqual(f.helper.unregisterCount, 0)
+                XCTAssertEqual(f.helper.registerCount, 0)
+                XCTAssertEqual(f.model.transport.operations, [.inspect, .inspect])
+                XCTAssertNil(f.defaults.object(forKey: "updatePendingBuild"))
+                if !registrationChange { XCTAssertEqual(f.model.controller.phase, .unverified) }
+            }
+        }
+    }
+
+    func testRestorationWaitsForCurrentHelperBuildAndKeepsARepairHintOnMismatch() async throws {
+        let f = try makeFixture(build: "101", pendingBuild: "100", restoreHelper: true, updateMethod: .homebrew)
+        defer { f.cleanupDefaults() }
+        f.model.transport.build = "100"
+        f.model.transport.onInspect = { [weak controller = f.model.controller] in
+            XCTAssertFalse(controller?.canStart == true)
+            XCTAssertEqual(controller?.updateBarrier, true)
+        }
+        await f.coordinator.reconcilePreviousUpdateForTesting()
+        XCTAssertTrue(f.helper.enabled)
+        XCTAssertEqual(f.model.controller.phase, .unverified)
+        XCTAssertTrue(f.defaults.bool(forKey: "updateRestoreHelper"))
+        XCTAssertNil(f.defaults.object(forKey: "updatePendingBuild"))
+        XCTAssertTrue(f.coordinator.status.contains("Approve or repair"))
+    }
+
     func testWaitingForAgentWorkDefersUpdatesWithoutDisarmingOrRemovingHelper() async throws {
         let fixture = try makeFixture(build: "100", helperStatus: .enabled)
         defer { fixture.cleanupDefaults() }
@@ -44,12 +196,13 @@ import LidPilotRuntime
         let fixture = try makeFixture(build: "100", helperStatus: .enabled)
         defer { fixture.cleanupDefaults() }
         let controller = fixture.model.controller
-        controller.helperAvailable = true
+        fixture.model.transport.failInspect = true
+        fixture.model.refreshHelper()
         await controller.refreshWhileOff()
         XCTAssertEqual(controller.phase, .unverified)
         XCTAssertThrowsError(try fixture.coordinator.authorizeUpdateCheckForTesting(.updatesInBackground))
-        controller.helperAvailable = false
-        await controller.stop()
+        fixture.model.transport.failInspect = false
+        await controller.refreshWhileOff()
         fixture.coordinator.check()
         let started = await waitUntil { fixture.updater.checkCount == 1 }
         XCTAssertTrue(started)
@@ -326,13 +479,13 @@ import LidPilotRuntime
         XCTAssertTrue(cleanupFinished)
 
         XCTAssertEqual(fixture.updater.checkCount, 0)
-        XCTAssertEqual(fixture.helper.registerCount, 1)
+        XCTAssertEqual(fixture.helper.registerCount, 0, "A still-registered helper must not be registered twice")
         XCTAssertTrue(fixture.helper.enabled)
         XCTAssertNil(fixture.defaults.object(forKey: "updatePendingBuild"))
         XCTAssertNil(fixture.defaults.object(forKey: "updateRestoreHelper"))
         XCTAssertFalse(fixture.model.controller.updateBarrier)
         XCTAssertTrue(fixture.coordinator.status.contains("scripted unregister failure"))
-        XCTAssertEqual(fixture.model.transport.sendCount, 0)
+        XCTAssertEqual(fixture.model.transport.operations, [.inspect, .inspect])
     }
 
     func testNetworkFailureAndDuplicateFinishCallbacksRestoreExactlyOnce() async throws {
@@ -359,7 +512,46 @@ import LidPilotRuntime
         XCTAssertEqual(fixture.model.controller.phase, .off)
         XCTAssertEqual(fixture.model.offEventCount, 1)
         XCTAssertEqual(fixture.coordinator.status, networkError.localizedDescription)
-        XCTAssertEqual(fixture.model.transport.sendCount, 0)
+        XCTAssertEqual(fixture.model.transport.operations, [.inspect, .inspect])
+    }
+
+    func testExistingSparkleWindowOrRacingDiscoveryCannotStrandAHelper() async throws {
+        let f = try makeFixture(build: "100", helperStatus: .enabled)
+        defer { f.cleanupDefaults() }
+        f.updater.sessionInProgress = true
+        f.coordinator.check()
+        XCTAssertFalse(f.coordinator.isBusy)
+        XCTAssertEqual(f.helper.unregisterCount, 0)
+        f.updater.sessionInProgress = false
+        f.helper.afterUnregister = { [weak updater = f.updater] in updater?.sessionInProgress = true }
+        f.coordinator.check()
+        let settled = await waitUntil { !f.coordinator.isBusy }
+        XCTAssertTrue(settled)
+        XCTAssertEqual(f.updater.checkCount, 0)
+        XCTAssertEqual(f.helper.registerCount, 1)
+        XCTAssertTrue(f.helper.enabled)
+        XCTAssertFalse(f.model.controller.updateBarrier)
+        XCTAssertNil(f.defaults.object(forKey: "updatePendingBuild"))
+    }
+
+    func testUnrelatedCompletionAndLateInstallationCannotReleaseManualBarrier() async throws {
+        let f = try makeFixture(build: "100", helperStatus: .enabled)
+        defer { f.cleanupDefaults() }
+        f.coordinator.check()
+        let started = await waitUntil { f.updater.checkCount == 1 }
+        XCTAssertTrue(started)
+        f.coordinator.finishUpdateCycleForTesting(.updatesInBackground, error: nil)
+        await f.coordinator.waitForUpdateCycleCleanupForTesting()
+        XCTAssertTrue(f.model.controller.updateBarrier)
+        XCTAssertEqual(f.helper.registerCount, 0)
+        f.coordinator.finishUpdateCycleForTesting(error: nil)
+        f.coordinator.commitInstallationForTesting()
+        await f.coordinator.waitForUpdateCycleCleanupForTesting()
+        XCTAssertTrue(f.model.controller.updateBarrier)
+        XCTAssertFalse(f.model.controller.canStart)
+        XCTAssertEqual(f.helper.registerCount, 0)
+        XCTAssertEqual(f.defaults.string(forKey: "updatePendingBuild"), "100")
+        XCTAssertTrue(f.defaults.bool(forKey: "updateRestoreHelper"))
     }
 
     func testCommittedInstallRetainsBarrierAndSameBuildRelaunchKeepsIt() async throws {
@@ -416,7 +608,7 @@ import LidPilotRuntime
         XCTAssertEqual(fixture.model.controller.assertions.display, .on)
         XCTAssertFalse(fixture.model.controller.updateBarrier)
         XCTAssertNil(fixture.defaults.object(forKey: "updatePendingBuild"))
-        XCTAssertEqual(fixture.model.transport.sendCount, 0)
+        XCTAssertEqual(fixture.model.transport.operations, [])
 
         await fixture.model.controller.stop()
         XCTAssertNoThrow(try fixture.coordinator.authorizeUpdateCheckForTesting(.updatesInBackground))
@@ -441,7 +633,7 @@ import LidPilotRuntime
         XCTAssertEqual(fixture.model.controller.phase, .off)
         XCTAssertEqual(fixture.model.controller.assertions, .off)
         XCTAssertTrue(fixture.coordinator.status.contains("Keep the lid open"))
-        XCTAssertEqual(fixture.model.transport.sendCount, 0)
+        XCTAssertEqual(fixture.model.transport.operations, [.inspect, .inspect])
     }
 
     func testCommittedInstallCannotTerminateWithClosedLidAndResumesWhenOpen() async throws {
@@ -486,7 +678,7 @@ import LidPilotRuntime
         XCTAssertEqual(fixture.model.controller.phase, .off)
         XCTAssertEqual(fixture.model.controller.assertions, .off)
         XCTAssertTrue(fixture.coordinator.status.contains("Approve or repair"))
-        XCTAssertEqual(fixture.model.transport.sendCount, 0)
+        XCTAssertEqual(fixture.model.transport.operations, [.inspect])
     }
 
     private func makeFixture(build: String, pendingBuild: String? = nil, restoreHelper: Bool = false,
@@ -564,14 +756,14 @@ import LidPilotRuntime
     }
 
     func refreshHelper() {
-        // Closed-lid helper support stays disabled in these open-lid, in-memory tests.
+        controller.helperAvailable = helper.enabled
     }
 }
 
 @MainActor private final class TestUpdateHelper: UpdateCoordinatorHelper {
     var afterUnregister: (@MainActor () -> Void)?
     let signed = true
-    private(set) var status: SMAppService.Status
+    var status: SMAppService.Status
     let registrationResult: SMAppService.Status
     let unregisterError: (any Error)?
     private(set) var registerCount = 0
@@ -592,7 +784,8 @@ import LidPilotRuntime
         status = registrationResult
     }
 
-    func unregister() async throws {
+    func unregister(expecting confirmedStatus: SMAppService.Status) async throws {
+        XCTAssertEqual(confirmedStatus, status)
         unregisterCount += 1
         if let unregisterError { throw unregisterError }
         status = .notRegistered
@@ -606,6 +799,7 @@ import LidPilotRuntime
 
 @MainActor private final class TestUpdater: UpdateCoordinatorTestUpdater {
     var canCheckForUpdates = true
+    var sessionInProgress = false
     var automaticallyChecksForUpdates = true
     private(set) var checkCount = 0
 
@@ -653,10 +847,19 @@ private struct FixedUpdateSampler: PowerSampling {
 }
 
 @MainActor final class TestUpdateTransport: HelperTransport {
-    private(set) var sendCount = 0
+    var build = "100"
+    var failInspect = false
+    var onInspect: (() -> Void)?
+    private(set) var operations: [WireOperation] = []
     func send(_ request: WireRequest) async throws -> WireReply {
-        sendCount += 1
-        throw RuntimeFailure.unavailable("The updater harness must not contact a helper.")
+        operations.append(request.operation)
+        guard request.operation == .inspect else {
+            XCTFail("An update must never mutate a lease")
+            throw RuntimeFailure.unavailable("Unexpected helper operation.")
+        }
+        onInspect?()
+        if failInspect { throw RuntimeFailure.unavailable("Helper unavailable.") }
+        return WireReply(helperBuild: build, flag: .off, success: true)
     }
     func disconnect() {}
 }

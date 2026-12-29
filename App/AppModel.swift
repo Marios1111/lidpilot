@@ -315,7 +315,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
             "Sleep override (last read-back): \(controller.helperState?.flag.rawValue ?? "unknown")",
             "Physical panel power: not measured"
         ]
-        let result: StatusCopyResult = writeStatus(lines.joined(separator: "\n")) ? .copied : .failed
+        let result: StatusCopyResult = copyToClipboard(lines.joined(separator: "\n")) ? .copied : .failed
         copyReset?.cancel()
         statusCopyResult = result
         if !isPreview { AccessibilityNotification.Announcement(result.rawValue).post() }
@@ -326,7 +326,7 @@ enum DurationChoice: String, CaseIterable, Identifiable {
         }
     }
 
-    private func writeStatus(_ text: String) -> Bool {
+    func copyToClipboard(_ text: String) -> Bool {
         guard !isPreview else { return false }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()

@@ -1,5 +1,22 @@
 # LidPilot continuity
 
+## 2026-12-29 — 2.0.6 build 27 in preparation
+
+The owner approved signing, notarization, publication and the stable
+website and tap for the next verified release. Physical retesting was
+waived for this build. Leave the installed app, power state, login item
+and working sessions alone. Record only observed results. See
+[verification](docs/VERIFICATION.md) and [the upgrade guide](docs/HOMEBREW.md).
+
+`1351025` sets the default and `87957b8` verifies an enabled helper before
+replacement. The app now prepares an explicit Homebrew choice, copies a
+fixed command at the final quit decision and never runs brew. On relaunch,
+including a no-op, it verifies the restored helper before releasing the
+update barrier. A late Sparkle completion cannot undo a committed install.
+The local suites passed 184 runtime, 36 core and 39 app tests. Twelve
+offscreen Settings renders covered both appearances. A real AppKit quit,
+installed helper replacement and live update remain untested.
+
 ## 2026-12-29 — Update method after build 26
 
 The owner chose Sparkle by default even on Homebrew installs, retaining

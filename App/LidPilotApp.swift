@@ -262,6 +262,15 @@ import LidPilotRuntime
             alert.runModal()
             return .terminateCancel
         }
+        guard !terminationRequested else { return .terminateCancel }
+        if let updater = model.updater, updater.homebrewQuitRequested {
+            // Preparation already completed cleanup. Copy only on the final
+            // synchronous quit decision, with no second Stop or async gap.
+            guard updater.confirmHomebrewQuit(copy: model.copyToClipboard) else { return .terminateCancel }
+            model.stopObserving()
+            cleanupConfirmed = true
+            return .terminateNow
+        }
         if model.updater?.canTerminate == false {
             let alert = NSAlert()
             alert.messageText = "Finish the update with the lid open"
@@ -269,7 +278,6 @@ import LidPilotRuntime
             alert.runModal()
             return .terminateCancel
         }
-        guard !terminationRequested else { return .terminateCancel }
         terminationRequested = true
         Task { @MainActor in
             await model.controller.stop()

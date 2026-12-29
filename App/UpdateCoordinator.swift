@@ -9,7 +9,7 @@ import LidPilotRuntime
     var enabled: Bool { get }
     var status: SMAppService.Status { get }
     func register()
-    func unregister() async throws
+    func unregister(expecting status: SMAppService.Status) async throws
 }
 
 extension HelperManager: UpdateCoordinatorHelper {}
@@ -34,6 +34,7 @@ extension AppModel: UpdateCoordinatorModel {
 #if LIDPILOT_TESTING
 @MainActor protocol UpdateCoordinatorTestUpdater: AnyObject {
     var canCheckForUpdates: Bool { get }
+    var sessionInProgress: Bool { get }
     var automaticallyChecksForUpdates: Bool { get set }
     func checkForUpdates()
 }
@@ -52,9 +53,8 @@ extension AppModel: UpdateCoordinatorModel {
     @ObservationIgnored private weak var model: (any UpdateCoordinatorModel)?
     @ObservationIgnored private var standard: SPUStandardUpdaterController?
     private var preparing = false
-    private var prepared = false
+    private var prepared: UpdateMethod?
     private var installationCommitted = false
-    private var restoreHelper = false
     @ObservationIgnored private let defaults: UserDefaults
     private let build: String
     @ObservationIgnored private let lidIsOpen: @MainActor () -> Bool
@@ -68,8 +68,10 @@ extension AppModel: UpdateCoordinatorModel {
     private var checkAvailable = false
     var canCheck: Bool { checkAvailable && !isBusy && checkBlocker(allowRetry: true) == nil }
     @ObservationIgnored private var capabilityObservation: NSKeyValueObservation?
+    @ObservationIgnored private var sessionObservation: NSKeyValueObservation?
+    private var sparkleSessionActive = false
 
-    var isBusy: Bool { preparing || prepared || installationCommitted || cycleCleanupScheduled }
+    var isBusy: Bool { preparing || prepared != nil || installationCommitted || cycleCleanupScheduled || sparkleSessionActive }
 
     var automaticChecks: Bool {
         get {
@@ -132,6 +134,12 @@ extension AppModel: UpdateCoordinatorModel {
                 self.refreshCheckAvailability(preserveSparkleStatus: true)
             }
         }
+        sessionObservation = standard?.updater.observe(\.sessionInProgress, options: [.initial, .new]) { [weak self] _, _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.sparkleSessionActive = self.updaterSessionInProgress
+            }
+        }
         if defaults.string(forKey: "updatePendingBuild") != nil {
             model.controller.holdInterruptedUpdate()
         }
@@ -170,14 +178,23 @@ extension AppModel: UpdateCoordinatorModel {
         commitInstallation()
     }
 
-    func finishUpdateCycleForTesting(error: (any Error)?) {
-        finishUpdateCycle(error: error)
+    func finishUpdateCycleForTesting(_ kind: SPUUpdateCheck = .updates, error: (any Error)?) {
+        finishUpdateCycle(kind, error: error)
     }
 
     func waitForUpdateCycleCleanupForTesting() async {
         while cycleCleanupScheduled { await Task.yield() }
     }
 #endif
+
+    // Sparkle can allow a menu action that only refocuses an existing window.
+    // Preparation needs a new, user-initiated cycle that will finish our handoff.
+    private var updaterSessionInProgress: Bool {
+#if LIDPILOT_TESTING
+        if let testUpdater { return testUpdater.sessionInProgress }
+#endif
+        return standard?.updater.sessionInProgress ?? false
+    }
 
     private var updaterCanCheck: Bool {
 #if LIDPILOT_TESTING
@@ -194,10 +211,10 @@ extension AppModel: UpdateCoordinatorModel {
         switch model.updateMethod {
         case .sparkle:
             checkAvailable = configured && updaterCanCheck
-            if configured && !preserveSparkleStatus { status = "Signed updates. Manual installation." }
+            if configured && !preserveSparkleStatus { status = Self.ownershipStatus(.sparkle) }
         case .homebrew:
             checkAvailable = false
-            status = Self.ownershipStatus(.homebrew)
+            if !preserveSparkleStatus { status = Self.ownershipStatus(.homebrew) }
         case .manual:
             checkAvailable = false
             status = Self.ownershipStatus(.manual)
@@ -206,7 +223,7 @@ extension AppModel: UpdateCoordinatorModel {
 
     private static func ownershipStatus(_ method: UpdateMethod) -> String {
         switch method {
-        case .sparkle: "Signed updates. Manual installation."
+        case .sparkle: "LidPilot checks for signed updates. You choose when to install."
         case .homebrew: "Updates are managed by Homebrew. Sparkle checks are off."
         case .manual: "Updates are managed manually. Sparkle checks are off."
         }
@@ -262,67 +279,143 @@ extension AppModel: UpdateCoordinatorModel {
         standard?.checkForUpdates(nil)
     }
 
-    private func checkBlocker(allowRetry: Bool) -> String? {
-        guard let model, model.updateMethod == .sparkle else { return "Sparkle is not the selected update method." }
-        guard model.onboardingComplete else { return "Finish the welcome screen before checking for updates." }
+    static let homebrewCommand = "brew update && brew upgrade --cask --greedy Marios1111/tap/lidpilot"
+
+    var homebrewBlocker: String? {
+        guard let model, model.updateMethod == .homebrew else { return "Choose Homebrew in Updates first." }
+        guard configured, model.updateHelper.signed else { return "Use the publisher-signed app to prepare an upgrade." }
+        if preparing { return "Preparing to quit…" }
+        if isBusy || updaterSessionInProgress { return "Finish the current update check first." }
+        if let blocker = preparationBlocker(allowRetry: false) { return blocker }
+        switch model.updateHelper.status {
+        case .enabled, .notRegistered: return nil
+        default: return "Check the helper in Helper & Recovery before upgrading."
+        }
+    }
+
+    private func preparationBlocker(allowRetry: Bool) -> String? {
+        guard let model, model.onboardingComplete else { return "Finish the welcome screen before updating." }
         let controller = model.controller
-        if controller.hasSession { return "Turn LidPilot Off before checking for updates." }
-        if controller.integrationsArmed { return "Turn off Agent Tasks before checking for updates." }
+        if controller.integrationsArmed { return "Turn off Agent Tasks and finish any sessions before updating." }
+        if controller.hasSession {
+            return model.updateMethod == .sparkle ? "Turn LidPilot Off before checking for updates." : "Turn LidPilot Off before upgrading."
+        }
         if controller.canBeginUpdate { return nil }
         if allowRetry, controller.updateBarrier, controller.phase == .updating || controller.phase == .off,
            defaults.string(forKey: "updatePendingBuild") == build {
             return nil
         }
-        return "Finish cleanup or recovery before checking for updates."
+        return "Finish cleanup in Helper & Recovery before updating."
+    }
+
+    private func checkBlocker(allowRetry: Bool) -> String? {
+        guard model?.updateMethod == .sparkle else { return "Sparkle is not the selected update method." }
+        return preparationBlocker(allowRetry: allowRetry)
     }
 
     func check() {
-        guard let model else { return }
-        guard model.updateMethod == .sparkle else {
+        guard model?.updateMethod == .sparkle else {
             refreshCheckAvailability()
             return
         }
-        guard configured, !isBusy, updaterCanCheck else { return }
-        // Sparkle can show a synchronous error alert after shouldProceed rejects an update.
-        // Its modal loop can delay our assertion renewal task until the alert is dismissed.
+        guard configured, !isBusy, updaterCanCheck, !updaterSessionInProgress else { return }
+        // Sparkle can show a synchronous alert. Do not enter its modal loop during a lease.
         if let blocker = checkBlocker(allowRetry: true) { status = blocker; return }
         preparing = true
         Task { @MainActor in
             defer { preparing = false }
-            if let blocker = checkBlocker(allowRetry: true) { status = blocker; return }
-            // A retry must never publish an intermediate Off state, even if the
-            // lid closes during preparation or unregistering fails.
-            let retry = model.controller.updateBarrier
-            do {
-                try await model.controller.beginUpdate(retryingInterruptedUpdate: retry)
-            } catch {
-                // A competing Start may have won admission. There is no update to unwind.
-                status = error.localizedDescription
-                return
+            guard await prepare(.sparkle) else { return }
+            status = "LidPilot is Off while the update window is open."
+            checkForUpdates()
+        }
+    }
+
+    /// The user runs the command. No shell, Terminal automation or Homebrew process runs here.
+    func prepareHomebrewUpgrade(requestQuit: () -> Void) async {
+        guard let model, !isBusy else { return }
+        model.refreshHelper()
+        if let blocker = homebrewBlocker { status = blocker; return }
+        preparing = true
+        defer { preparing = false }
+        guard await prepare(.homebrew) else { return }
+        status = "LidPilot stayed open. Try again when you’re ready to quit."
+        requestQuit()
+        if !installationCommitted { await finishPreparation(error: status) }
+    }
+
+    var homebrewQuitRequested: Bool { prepared == .homebrew && !installationCommitted }
+
+    func confirmHomebrewQuit(copy: (String) -> Bool) -> Bool {
+        guard homebrewQuitRequested, let model else { return false }
+        model.refreshHelper()
+        guard readyToReplace(.homebrew), lidIsOpen() else {
+            status = "Keep the lid open and check Helper & Recovery before trying again."
+            return false
+        }
+        guard copy(Self.homebrewCommand) else {
+            status = "Couldn’t copy the command. LidPilot stayed open."
+            return false
+        }
+        installationCommitted = true
+        return true
+    }
+
+    private func readyToReplace(_ method: UpdateMethod) -> Bool {
+        guard let model, model.updateMethod == method, model.onboardingComplete,
+              model.controller.updateBarrier, model.controller.phase == .updating,
+              !model.controller.hasSession, !model.controller.integrationsArmed,
+              model.controller.assertions == .off, model.updateHelper.signed else { return false }
+        return model.updateHelper.status == .notRegistered || model.updateHelper.status == .notFound
+    }
+
+    private func prepare(_ method: UpdateMethod) async -> Bool {
+        guard let model, model.updateMethod == method, model.updateHelper.signed,
+              !updaterSessionInProgress else { return false }
+        if let blocker = preparationBlocker(allowRetry: method == .sparkle) { status = blocker; return false }
+        guard lidIsOpen() else { status = "Keep the lid open to update LidPilot."; return false }
+        let controller = model.controller
+        let retry = controller.updateBarrier
+        model.refreshHelper()
+        let helper = model.updateHelper
+        let initialStatus = helper.status
+        guard method != .homebrew || initialStatus == .enabled || initialStatus == .notRegistered else {
+            status = "Check the helper in Helper & Recovery before upgrading."
+            return false
+        }
+        do {
+            try await controller.beginUpdate(retryingInterruptedUpdate: retry)
+        } catch {
+            // A competing Start may have won admission. There is no update to unwind.
+            status = error.localizedDescription
+            return false
+        }
+        do {
+            model.refreshHelper()
+            guard model.updateMethod == method, controller.updateBarrier, controller.phase == .updating,
+                  helper.status == initialStatus, lidIsOpen() else {
+                throw RuntimeFailure.unavailable("Update preparation was interrupted. Check the lid and helper, then try again.")
             }
-            do {
-                model.refreshHelper()
-                let helper = model.updateHelper
-                restoreHelper = restoreHelper || helper.enabled || defaults.bool(forKey: "updateRestoreHelper")
-                defaults.set(restoreHelper, forKey: "updateRestoreHelper")
-                defaults.set(build, forKey: "updatePendingBuild")
-                try await helper.unregister()
-                model.refreshHelper()
-                guard model.updateMethod == .sparkle, model.onboardingComplete, model.controller.updateBarrier,
-                      !model.controller.hasSession, !model.controller.integrationsArmed,
-                      helper.status == .notRegistered || helper.status == .notFound else {
-                    throw RuntimeFailure.unavailable("Update preparation was interrupted. Try again when LidPilot is off.")
-                }
-                guard lidIsOpen() else {
-                    throw RuntimeFailure.unavailable("Keep the lid open to update LidPilot.")
-                }
-                prepared = true
-                status = "LidPilot is Off while the update window is open."
-                checkForUpdates()
-            } catch {
-                status = error.localizedDescription
-                if !retry { await finishPreparation(error: status) }
+            // Only a retry can inherit a prior registration intent. A repair hint alone
+            // must never enable a helper the user left disabled.
+            let restoreHelper = helper.enabled || (retry && defaults.bool(forKey: "updateRestoreHelper"))
+            defaults.set(restoreHelper, forKey: "updateRestoreHelper")
+            defaults.set(build, forKey: "updatePendingBuild")
+            if initialStatus == .enabled || initialStatus == .requiresApproval {
+                try await helper.unregister(expecting: initialStatus)
             }
+            model.refreshHelper()
+            guard readyToReplace(method), !updaterSessionInProgress, method != .sparkle || updaterCanCheck else {
+                throw RuntimeFailure.unavailable("Update preparation was interrupted. Try again when LidPilot is off.")
+            }
+            guard lidIsOpen() else {
+                throw RuntimeFailure.unavailable("Keep the lid open to update LidPilot.")
+            }
+            prepared = method
+            return true
+        } catch {
+            status = error.localizedDescription
+            if !retry { await finishPreparation(error: status) }
+            return false
         }
     }
 
@@ -332,7 +425,7 @@ extension AppModel: UpdateCoordinatorModel {
 
     private func authorizeUpdateCheck(_ updateCheck: SPUUpdateCheck) throws {
         // Only our prepared manual check can enter Sparkle while the barrier is up.
-        let preparedCheck = updateCheck == .updates && prepared && !installationCommitted && !cycleCleanupScheduled
+        let preparedCheck = updateCheck == .updates && prepared == .sparkle && !installationCommitted && !cycleCleanupScheduled
         if let blocker = checkBlocker(allowRetry: preparedCheck) { throw updateError(blocker) }
     }
 
@@ -342,9 +435,8 @@ extension AppModel: UpdateCoordinatorModel {
             refreshCheckAvailability()
             throw updateError("Sparkle is not the selected update method.")
         }
-        guard prepared, model.controller.updateBarrier, !model.controller.hasSession,
-              model.controller.assertions == .off, lidIsOpen(),
-              model.updateHelper.status == .notRegistered || model.updateHelper.status == .notFound else {
+        model.refreshHelper()
+        guard updateCheck == .updates, prepared == .sparkle, readyToReplace(.sparkle), lidIsOpen() else {
             status = "An update is available. Turn LidPilot Off, then choose Check for Updates to install."
             throw updateError(status)
         }
@@ -355,7 +447,7 @@ extension AppModel: UpdateCoordinatorModel {
     }
 
     private func commitInstallation() {
-        guard model?.updateMethod == .sparkle else {
+        guard prepared == .sparkle, model?.updateMethod == .sparkle else {
             refreshCheckAvailability()
             return
         }
@@ -370,13 +462,14 @@ extension AppModel: UpdateCoordinatorModel {
 
     func updater(_ updater: SPUUpdater, shouldPostponeRelaunchForUpdate item: SUAppcastItem,
                  untilInvokingBlock installHandler: @escaping () -> Void) -> Bool {
+        guard prepared == .sparkle else { return true }
         guard canTerminate else {
             status = "Open the lid to finish the update."
             Task { @MainActor in
-                while self.prepared && !self.canTerminate {
+                while self.prepared == .sparkle && !self.canTerminate {
                     try? await Task.sleep(for: .seconds(2))
                 }
-                if self.prepared { installHandler() }
+                if self.prepared == .sparkle { installHandler() }
             }
             return true
         }
@@ -384,73 +477,75 @@ extension AppModel: UpdateCoordinatorModel {
     }
 
     func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
-        finishUpdateCycle(error: error)
+        finishUpdateCycle(updateCheck, error: error)
     }
 
-    private func finishUpdateCycle(error: (any Error)?) {
-        guard prepared else { return }
+    private func finishUpdateCycle(_ kind: SPUUpdateCheck, error: (any Error)?) {
+        guard kind == .updates, prepared == .sparkle else { return }
         // A staged install can survive dismissing the dialog and install on quit. Keep its barrier.
         guard !installationCommitted, !cycleCleanupScheduled else { return }
         cycleCleanupScheduled = true
         Task { @MainActor [weak self] in
             guard let self else { return }
             defer { cycleCleanupScheduled = false }
+            guard prepared == .sparkle, !installationCommitted else { return }
             await finishPreparation(error: error?.localizedDescription)
         }
     }
 
     var canTerminate: Bool {
         guard let model else { return false }
-        guard model.controller.updateBarrier else { return true }
+        guard model.controller.updateBarrier else { return !preparing }
         guard model.updateMethod == .sparkle else { return false }
-        return prepared && !model.controller.hasSession && model.controller.assertions == .off &&
+        return prepared == .sparkle && !model.controller.hasSession && model.controller.assertions == .off &&
             lidIsOpen() &&
             (model.updateHelper.status == .notRegistered || model.updateHelper.status == .notFound)
     }
 
     private func reconcilePreviousUpdate() async {
         guard let model else { return }
-        restoreHelper = defaults.bool(forKey: "updateRestoreHelper")
         guard let previous = defaults.string(forKey: "updatePendingBuild") else {
-            if restoreHelper { status = "Approve or repair the helper in Settings after the previous update." }
+            if defaults.bool(forKey: "updateRestoreHelper") {
+                status = "Approve or repair the helper in Settings after the previous update."
+            }
             return
         }
-        if previous == build {
-            if model.updateMethod != .sparkle {
-                await finishPreparation(error: "The interrupted Sparkle update was cleaned up because updates are managed by \(model.updateMethod.title).")
-                return
-            }
-            // An interrupted staged update must be resolved before new sessions are permitted.
+        if previous == build, model.updateMethod == .sparkle {
+            // A staged Sparkle update may still install on quit.
             model.controller.holdInterruptedUpdate()
             status = "A previous update was interrupted. Choose Check for Updates to finish it."
-        } else {
-            await finishPreparation(error: nil)
+            return
         }
+        // A cancelled or no-op brew upgrade must also restore the old app.
+        await finishPreparation(error: previous == build ? "LidPilot reopened without changing versions." : nil)
     }
 
     private func finishPreparation(error: String?) async {
         guard let model else { return }
-        prepared = false
+        prepared = nil
         let helper = model.updateHelper
-        if restoreHelper {
-            helper.register()
+        let restore = defaults.string(forKey: "updatePendingBuild") != nil && defaults.bool(forKey: "updateRestoreHelper")
+        var warning: String?
+        if restore {
             model.refreshHelper()
+            if helper.status == .notRegistered {
+                helper.register()
+                model.refreshHelper()
+            }
+            if helper.enabled, await model.controller.verifyRestoredHelper(build: build) {
+                defaults.removeObject(forKey: "updateRestoreHelper")
+            } else {
+                warning = "Approve or repair the helper in Settings → Helper & Recovery."
+            }
+        } else if defaults.string(forKey: "updatePendingBuild") != nil {
+            defaults.removeObject(forKey: "updateRestoreHelper")
         }
         defaults.removeObject(forKey: "updatePendingBuild")
-        // Keep this repair hint until registration succeeds, including after a failed update.
-        if !restoreHelper || helper.enabled {
-            defaults.removeObject(forKey: "updateRestoreHelper")
-            restoreHelper = false
-        }
         model.controller.endUpdate(error: error)
-        await model.controller.refreshWhileOff()
-        if let error {
-            status = error
-        } else if restoreHelper {
-            status = "Update finished. Approve or repair the helper in Settings."
-        } else {
-            refreshCheckAvailability()
-        }
+        if !restore { await model.controller.refreshWhileOff() }
+        let messages = [error, warning].compactMap { $0 }
+        if messages.isEmpty { refreshCheckAvailability() }
+        else { status = messages.joined(separator: " ") }
     }
 
     private func updateError(_ message: String) -> NSError {

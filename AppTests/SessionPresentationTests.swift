@@ -97,7 +97,8 @@ import LidPilotRuntime
     }
 
     func testUnverifiedHelperStillAllowsDisplayButRecoveryBlocksIt() async {
-        let (controller, _) = makeTestSession()
+        let (controller, transport) = makeTestSession()
+        transport.failInspect = true
         controller.helperAvailable = true
         await controller.refreshWhileOff()
         XCTAssertEqual(controller.phase, .unverified)
