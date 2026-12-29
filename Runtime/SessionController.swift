@@ -108,17 +108,17 @@ public enum SessionPhase: String, Codable, Sendable {
         await inspectWhileOff(token: generation)
     }
 
-    private func inspectWhileOff(token: UInt64) async {
+    private func inspectWhileOff(token: UInt64, duringUpdate: Bool = false) async {
         // Notifications and the periodic refresh can overlap. Share the helper
         // operation queue with Start/Stop so inspection cannot consume its single
         // admission slot while an acquire or release is being sent.
         await enqueue { [self] in
-            guard generation == token, !hasSession, phase != .stopping, !updateBarrier else { return }
+            guard generation == token, !hasSession, phase != .stopping, updateBarrier == duringUpdate else { return }
             observation = sampler.sample(flag: .unknown)
             guard helperAvailable else { return }
             do {
                 let response = try await helper.send(WireRequest(operation: .inspect, sessionID: sessionID, generation: token))
-                guard generation == token, !hasSession, phase != .stopping, !updateBarrier else { return }
+                guard generation == token, !hasSession, phase != .stopping, updateBarrier == duringUpdate else { return }
                 let needsCleanup = response.ownsOverride || response.recoveryPending || response.leaseActive
                 guard helperAvailable || needsCleanup else { return }
                 if helperAvailable {
@@ -137,7 +137,7 @@ public enum SessionPhase: String, Codable, Sendable {
                 }
                 if wasOwned != helperMayOwn { onOwnershipChange?(helperMayOwn) }
             } catch {
-                guard generation == token, !hasSession, phase != .stopping, !updateBarrier else { return }
+                guard generation == token, !hasSession, phase != .stopping, updateBarrier == duringUpdate else { return }
                 helperState = nil
                 guard cleanupVerified, assertions == .off else { return }
                 if helperMayOwn { publish(.recovery, error.localizedDescription) }
@@ -578,12 +578,18 @@ public enum SessionPhase: String, Codable, Sendable {
         guard token == generation, phase == .off, assertions == .off, cleanupVerified, !helperMayOwn else {
             throw RuntimeFailure.unavailable("Resolve cleanup in Helper & Recovery before changing the helper.")
         }
+        try await verifyHelperBeforeChange(token: token, wasEnabled: wasEnabled, duringUpdate: false)
+        try await change()
+    }
+
+    private func verifyHelperBeforeChange(token: UInt64, wasEnabled: Bool, duringUpdate: Bool) async throws {
         // Local cleanup cannot vouch for a registered helper. A previous Off
         // observation must never authorize this unregister transaction.
         if wasEnabled {
             helperState = nil
-            await inspectWhileOff(token: token)
-            guard token == generation, helperAvailable, phase == .off, !helperMayOwn, let helperState else {
+            await inspectWhileOff(token: token, duringUpdate: duringUpdate)
+            guard token == generation, helperAvailable, phase == (duringUpdate ? .updating : .off),
+                  !helperMayOwn, let helperState else {
                 throw RuntimeFailure.unavailable("Refresh helper status and resolve any cleanup warning before trying again.")
             }
             do { try confirmRelease(helperState) }
@@ -592,13 +598,12 @@ public enum SessionPhase: String, Codable, Sendable {
                 throw error
             }
         }
-        guard wasEnabled == helperAvailable else {
+        guard token == generation, wasEnabled == helperAvailable, updateBarrier == duringUpdate else {
             throw RuntimeFailure.unavailable("Helper registration changed. Refresh its status and try again.")
         }
         guard sampler.sample(flag: .unknown).lid == .open else {
             throw RuntimeFailure.unavailable("Keep the lid open while changing the helper.")
         }
-        try await change()
     }
 
     public func recoverAfterConfirmation() async {
@@ -643,6 +648,7 @@ public enum SessionPhase: String, Codable, Sendable {
         guard canBeginUpdate || retry else {
             throw RuntimeFailure.unavailable("Turn LidPilot Off before installing an update.")
         }
+        let wasEnabled = helperAvailable
         updateBarrier = true
         let token = advance()
         publish(.updating, "Preparing a safe update…")
@@ -655,10 +661,13 @@ public enum SessionPhase: String, Codable, Sendable {
                 }
             } catch { failure = error }
         }
-        if let failure {
+        do {
+            if let failure { throw failure }
+            try await verifyHelperBeforeChange(token: token, wasEnabled: wasEnabled, duringUpdate: true)
+        } catch {
             if retry { holdInterruptedUpdate() }
-            else { endUpdate(error: failure.localizedDescription) }
-            throw failure
+            else { endUpdate(error: error.localizedDescription) }
+            throw error
         }
     }
 
@@ -669,8 +678,25 @@ public enum SessionPhase: String, Codable, Sendable {
         publish(.updating, "Checking an interrupted update…")
     }
 
+    /// Registration alone does not establish that the replacement daemon is
+    /// responsive or running the new build. Keep Start blocked through its reply.
+    public func verifyRestoredHelper(build: String) async -> Bool {
+        guard updateBarrier, !hasSession, helperAvailable, !helperMayOwn else { return false }
+        let token = generation
+        helper.disconnect()
+        helperState = nil
+        await inspectWhileOff(token: token, duringUpdate: true)
+        guard token == generation, updateBarrier, helperAvailable, !helperMayOwn, let helperState else { return false }
+        guard helperState.helperBuild == build, (try? confirmRelease(helperState)) != nil else {
+            publish(.unverified, "Check the helper in Helper & Recovery before using closed-lid modes.")
+            return false
+        }
+        return true
+    }
+
     public func endUpdate(error: String? = nil) {
         updateBarrier = false
+        guard phase != .stopping, phase != .unverified else { return }
         publish(helperMayOwn || !cleanupVerified || assertions != .off ? .recovery : .off, error ?? Self.controlsOffMessage)
     }
 

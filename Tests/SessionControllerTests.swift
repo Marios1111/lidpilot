@@ -616,6 +616,53 @@ private final class CountingSampler: PowerSampling, @unchecked Sendable {
         #expect(controller.phase == .updating && controller.updateBarrier && power.state == .off)
     }
 
+    @Test func updateRequiresFreshOffFromAnEnabledHelper() async throws {
+        let (c, platform, _, transport) = setup()
+        await c.refreshWhileOff()
+        #expect(c.helperState?.flag == .off)
+        transport.failInspect = true
+        await #expect(throws: (any Error).self) { try await c.beginUpdate() }
+        #expect(!c.updateBarrier && c.phase == .unverified && c.helperState == nil)
+
+        transport.failInspect = false
+        await c.refreshWhileOff()
+        platform.flag = .on
+        await #expect(throws: (any Error).self) { try await c.beginUpdate() }
+        #expect(!c.updateBarrier && c.phase == .unverified && platform.writes.isEmpty)
+        platform.flag = .off
+        await c.refreshWhileOff()
+        try await c.beginUpdate()
+        #expect(c.updateBarrier && c.phase == .updating)
+        #expect(transport.requests.map(\.operation) == Array(repeating: .inspect, count: 6))
+    }
+
+    @Test func updateDoesNotReleaseANewlyDiscoveredLease() async throws {
+        let (c, platform, _, transport) = setup()
+        let acquire = try platform.acquire()
+        #expect(transport.engine.handle(acquire, client: transport.client).success)
+        await #expect(throws: (any Error).self) { try await c.beginUpdate() }
+        #expect(c.phase == .recovery && !c.updateBarrier && c.helperState?.leaseActive == true)
+        #expect(transport.requests.map(\.operation) == [.inspect] && platform.writes == [true])
+        transport.disconnect()
+    }
+
+    @Test func updateExcludesStartsAndChecksLidAfterInspection() async throws {
+        let (c, platform, power, transport) = setup()
+        transport.delayNextInspect = true
+        var finished = false
+        let update = Task { defer { finished = true }; try await c.beginUpdate() }
+        while transport.gate == nil && !finished { await Task.yield() }
+        let gate = try #require(transport.gate)
+        #expect(c.updateBarrier && !c.canStart && !c.canChangeConfiguration)
+        await c.start(mode: .display, duration: .indefinite, policy: SafetyPolicy())
+        #expect(throws: (any Error).self) { try c.armWorkloads() }
+        platform.lid = .closed
+        gate.resume()
+        await #expect(throws: (any Error).self) { try await update.value }
+        #expect(!c.updateBarrier && c.phase == .off && power.state == .off && !c.integrationsArmed)
+        #expect(transport.requests.map(\.operation) == [.inspect])
+    }
+
     @Test func updateRefusesClosedLidAndRecoveryFailure() async {
         let (controller, platform, power, _) = setup()
         platform.lid = .closed
