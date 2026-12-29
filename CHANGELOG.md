@@ -24,6 +24,9 @@ on September 27, 2026; earlier RC sections retain their original checkpoint cont
   that LidPilot is Off. Updates wait until Agent Tasks and cleanup are
   finished. Updated Sparkle to 2.11.1.
 
+Agent Tasks remains experimental. The last attended Mac test was on
+2.0.4 RC1. Physical lid and power checks were not repeated for 2.0.5.
+
 ## 2.0.4
 
 - Agent Tasks can connect to a linked Codex hooks file inside your Codex

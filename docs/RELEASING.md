@@ -29,6 +29,11 @@ by preflight:
 | `LIDPILOT_RC_TESTING_APPROVED=1` | Required explicit consent to prepare an RC for testing. |
 | `LIDPILOT_HARDWARE_APPROVED=1` | Required for stable releases after the physical hardware checklist passes. |
 
+For **2.0.5 build 26 only**, the owner accepted the earlier Mac evidence
+for this approval. [Verification](VERIFICATION.md) records the release
+decision and the checks that were not repeated. The approval is limited
+to that build. Keep all later release decisions independent.
+
 Keep notary credentials, Developer ID certificates, Sparkle private keys and
 recovery copies in protected local stores. Pull request jobs must never receive
 them. Prefer `SPARKLE_KEYCHAIN_ACCOUNT` for local releases; no private-key export

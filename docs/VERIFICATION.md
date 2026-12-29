@@ -1,6 +1,71 @@
 # LidPilot verification
 
-## Private 2.0.5 RC1 build 25 · December 29, 2026
+## 2.0.5 build 26 · release scope · December 29, 2026
+
+**The owner approved release using the earlier Mac evidence. No new
+attended Mac run was performed for 2.0.5.** The approval is specific to
+version 2.0.5 build 26. It accepts the remaining uncertainty for this
+release. It does not extend the support matrix or authorize changes to
+the running Mac. The stable manifest's `hardwareValidation` field records
+the operator's decision. No physical gate below has been given a new pass.
+
+- **Earlier evidence.** The [December 24 run](#attended-rc1-and-limited-stable-preparation-sign-off--december-24-2026)
+  used 2.0.4 RC1 build 23 on a MacBook Air. It covered a signed helper,
+  a synthetic Codex start and stop, and battery-powered Follow Lid with
+  the built-in display. The owner observed restored brightness. Two
+  [natural low-battery pauses](validation/2026-12-26-audit.md#power-ownership-and-recovery)
+  were observed separately on build 24. Neither result transfers to
+  the current build as a physical measurement.
+- **Changed behavior.** Agent event ordering, session recovery, helper
+  management, CLI supervision, history, UI and Sparkle changed since
+  2.0.4. The [automated and private package evidence](validation/2026-12-26-audit.md)
+  covers these changes within its documented limits. The product source
+  is unchanged from RC1 `7c3e4a8`. The stable build number, distribution
+  channel, notes, signatures and tickets must be checked separately.
+- **Still untested on this build.** Physical lid, panel, power and
+  brightness transitions, installed helper and watchdog recovery, reboot,
+  real Sparkle replacement, Homebrew upgrade and removal, live provider
+  delivery, VoiceOver, hotkeys and the signed ten-minute resource budget.
+  See [G1–G6](HARDWARE_VALIDATION.md). Agent Tasks remains experimental.
+- **Publication checks.** Proceed only with successful CI, stable
+  preflight, signatures, notarization, Gatekeeper, full ZIP and feed,
+  public asset checks and the [distribution procedure](RELEASING.md).
+  The previous signed feed and packages remain available for recovery.
+  Do not interrupt a session for an upgrade.
+
+### Review after the film and website checkpoint
+
+At `f06d665`, the inventory contains 311 tracked files, including 180
+first-party files and 27,312 lines. This extends the [prior table](validation/2026-12-29-film-and-web.md#coverage-after-signing).
+The [release link check](../scripts/check-release-links.py) uses the parsed
+anchors and the manifest's version and DMG filename. The original validator
+accepted three stale destinations. The regression test failed before
+`8fdd797`. Afterward both locales rejected stale hero, install and notes
+links, a commented-out download and a duplicate marker. Stable validation
+also verified the five public 2.0.4 assets.
+
+At 320 CSS px with Chrome's default text at 24 px, the 9:45 and 10:00
+timestamps overlapped by 4.84 px. `f06d665` moves the two quarter-hour
+labels to a second row in narrow containers. The integrated fix passed
+80 light and dark layout cases, 42 keyboard selections and 11 breakpoint
+checks. The spacing override and usual-size geometry were unchanged.
+Zoom was simulated by equivalent viewport widths. Native browser zoom
+was not measured.
+
+| Additional review through `f06d665` | Range | Git blob |
+| --- | ---: | --- |
+| ☑ `scripts/check-release-links.py` | 1–43 | `8ae8ba7b1c` |
+| ☑ `scripts/validate_pages_site.rb` | 1–984 | `1b47d8ec00` |
+| ☑ `website/README.md` | 1–53 | `3bf707c0e7` |
+| ☑ `website/index.html` | 1–232 | `8a711c634b` |
+| ☑ `website/styles.css` | 1–585 | `e5b0f6da6d` |
+| ☑ `docs/RELEASING.md` | 1–252 | `b37d05cfac` |
+
+The Git snapshot above precedes the one-line build increment, stable
+note about test scope and this documentation. The website keeps its
+published downloads until the new release bytes are available to verify.
+
+## Private 2.0.5 RC1 build 25 · earlier checkpoint · December 29, 2026
 
 **Stable release on hold.** The app and DMG at
 `7c3e4a8dcf5236adfdcd5fdbc3cf0c2d5b6623b2` were signed and accepted

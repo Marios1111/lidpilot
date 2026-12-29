@@ -1,5 +1,23 @@
 # LidPilot continuity
 
+## 2026-12-29 — 2.0.5 stable scope approved using earlier evidence
+
+The owner instructed release after the remaining checks using prior Mac
+evidence. The [scope and limitations](docs/VERIFICATION.md) supersede the
+earlier hold for build 26 only. Keep the installed app, helper, hooks,
+preferences and power settings untouched. No new G1–G6, installed
+performance or accessibility pass is claimed. The owner will upgrade via
+Homebrew after publication. Do not start a physical test without consent.
+
+Product code matches RC1 `7c3e4a8`. Build 26 uses the stable feed and
+requires fresh signatures and tickets. Keep the private RC, its ledger and the
+previous public distribution. The approved stable link guard at `8fdd797`
+passed both locales and 2.0.4 public verification. The enlarged text fix
+at `f06d665` passed 80 layouts and 42 keyboard selections. The owner
+authorized a dev validation push and fixing CI. Confirm the final commit,
+CI, packages, GitHub bytes, stable Pages from main, and tap in that order.
+Keep the pre-existing ignore-file edit separate.
+
 ## 2026-12-29 — Private RC1 notarized, hardware acceptance deferred
 
 Local `dev` started at `8b6effb`. Signed product revision

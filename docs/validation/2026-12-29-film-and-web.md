@@ -1,5 +1,8 @@
 # After RC1 · December 29, 2026
 
+This is the checkpoint through `bf2991f`. See [verification](../VERIFICATION.md)
+for the subsequent link guard, enlarged-text fix and stable release decision.
+
 **The public release is still 2.0.4 build 24.** The private 2.0.5 RC1 was signed at `7c3e4a8`. Review through `bf2991f62b076907d2f7759936320d430e978c80` found no subsequent changes to the app, helper, CLI, project, version, dependency pins, signed feeds or release defaults. The redesign and film are local. Stable build 26 requires [hardware acceptance](../HARDWARE_VALIDATION.md), release qualification and a separate signature.
 
 [Engineering audit and rollback](2026-12-26-audit.md) · [Signed revision inventory](2026-12-26-coverage.md) · [Benchmark methods](2026-12-26-performance.md) · [Distribution checks](2026-12-26-distribution.md) · [Private RC1 digests](evidence/2026-12-29-rc1-checks.json)
